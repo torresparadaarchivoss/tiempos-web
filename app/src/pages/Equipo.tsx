@@ -57,8 +57,8 @@ export default function Equipo() {
   // Subpáginas de Equipo y DAC: cada una muestra solo su parte, para no bajar tanto en la página
   const [pestana, setPestana] = useState<'dac' | 'prod' | 'resp' | 'mes'>('dac')
   // Filtro: false = todo lo DAC antes de formalización; true = solo analistas
-  // Análisis fijo: solo analistas DAC (no se elige en pantalla, para no cargar los filtros)
-  const soloAnalistas = true
+  // ¿Quiénes?: por defecto solo analistas DAC; se cambia dentro del panel de filtros
+  const [soloAnalistas, setSoloAnalistas] = useState(true)
   // Filtro de PENDIENTES del equipo DAC (por defecto: todas)
   const [pend, setPend] = useState<'hasta_uno' | 'todas' | 'sin' | 'una' | 'dos_o_mas'>('todas')
   // VERIFICADOR MOTORIZADO: false = excluido del tiempo DAC (por defecto); en "Solo analistas" siempre se excluye
@@ -133,6 +133,12 @@ export default function Equipo() {
       </div>
 
       {(pestana === 'dac' || pestana === 'prod') && <details className="filtros-dac"><summary>Filtros del equipo DAC</summary><div className="filtros-resumen">
+        <label>¿Quiénes?
+          <select value={soloAnalistas ? 'analistas' : 'todo'} onChange={(e) => setSoloAnalistas(e.target.value === 'analistas')}>
+            <option value="analistas">Solo analistas</option>
+            <option value="todo">Todo el DAC</option>
+          </select>
+        </label>
         <label>Con cuántos PENDIENTES
           <select value={pend} onChange={(e) => setPend(e.target.value as typeof pend)}>
             <option value="todas">Todas</option>
