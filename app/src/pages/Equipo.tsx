@@ -131,7 +131,7 @@ export default function Equipo() {
         ))}
       </div>
 
-      <div className="filtros-resumen">
+      {(pestana === 'dac' || pestana === 'prod') && <div className="filtros-resumen">
         <div className="grupo-roles">
           <span className="etiqueta-roles">¿Quiénes?</span>
           <button type="button" className={!soloAnalistas ? 'pestana activa' : 'pestana'} onClick={() => setSoloAnalistas(false)}>Todo el DAC</button>
@@ -148,7 +148,7 @@ export default function Equipo() {
           <button type="button" className={!verif ? 'pestana activa' : 'pestana'} onClick={() => setVerif(false)}>Excluir</button>
           <button type="button" className={verif ? 'pestana activa' : 'pestana'} onClick={() => setVerif(true)}>Incluir</button>
         </div>
-      </div>
+      </div>}
 
       {(pestana === 'dac' || pestana === 'prod' || pestana === 'mes') && (
         <EquipoDac idPais={pais.id_pais} desde={desde} hasta={hasta} parte={pestana} soloAnalistas={soloAnalistas} pend={pend} verif={verif} tipo={tipo} canal={canal} />
