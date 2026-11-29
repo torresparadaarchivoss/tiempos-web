@@ -121,6 +121,12 @@ input[type="date"], input[type="text"] { font: inherit; padding: .5rem .6rem; bo
 .filtros-resumen { display: flex; flex-wrap: wrap; gap: 1rem; background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: .8rem 1rem; }
 .filtros-resumen label { margin: 0; min-width: 160px; }
 .filtros-resumen select { font: inherit; width: 100%; padding: .5rem .6rem; border: 1px solid var(--borde); border-radius: 8px; background: #fff; margin-top: .25rem; }
+/* Equipo y DAC: filtros avanzados plegables, para que la vista principal sea más legible */
+.filtros-dac { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: .6rem 1rem; }
+.filtros-dac > summary { cursor: pointer; font-weight: 800; color: var(--navy); font-family: var(--tit); list-style: none; }
+.filtros-dac > summary::before { content: '▸ '; color: var(--verde); }
+.filtros-dac[open] > summary::before { content: '▾ '; }
+.filtros-dac .filtros-resumen { border: none; padding: .6rem 0 0; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .8rem; }
 .kpi { background: #fff; border: 1px solid var(--borde); border-top: 5px solid var(--verde); border-radius: 14px; padding: .8rem 1rem; display: grid; gap: .3rem; box-shadow: 0 1px 2px rgba(6,37,91,.06); }
 .kpi span { font-family: var(--tit); font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--gris); }
