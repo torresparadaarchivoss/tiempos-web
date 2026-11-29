@@ -73,12 +73,25 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
 
   const r = dato.resultados
   const horas = Array.from({ length: 24 }, (_, h) => dato.flujo_hora.find((x) => x.hora === h)?.n ?? 0)
+  // Resumen gerencial: promedios de los analistas DAC (no del equipo completo)
+  const analistasDac = dato.persona_lt.filter((p) => p.rol === 'DAC' && p.promedio_hh_sin_pend != null)
+  const promSinPend = analistasDac.length ? analistasDac.reduce((a, p) => a + (p.promedio_hh_sin_pend ?? 0), 0) / analistasDac.length : null
+  const asesoresDac = dato.asesores.filter((a) => a.rol === 'DAC')
+  const pendTotal = asesoresDac.reduce((a, x) => a + x.pendientes, 0)
+  const solTotal = asesoresDac.reduce((a, x) => a + x.solicitudes, 0)
 
   return (
     <>
       {parte === 'dac' && <>
       <h2 className="seccion">Equipo DAC</h2>
-      <p className="sub">Solo roles DAC. Excluye solicitudes de prueba y las que pasaron más de una vez por PENDIENTES.</p>
+      <p className="sub">Solo roles DAC. Excluye solicitudes de prueba. Pendientes, tipo, canal y verificador según los filtros.</p>
+
+      <div className="kpis">
+        <Kpi label="Minutos óptimos por solicitud" value={dato.capacidad.minutos_optimos != null ? `${dato.capacidad.minutos_optimos.toFixed(1)} min` : '—'} foot="promedio por movimiento, sin PENDIENTE" tono="verde" />
+        <Kpi label="Teórico diario por analista" value={dato.capacidad.max_teorico_dia?.toFixed(2) ?? '—'} foot="solicitudes por día hábil" tono="navy" />
+        <Kpi label="Promedio sin pendientes" value={hh(promSinPend, 2)} foot="promedio de analistas DAC" tono="cielo" />
+        <Kpi label="Pendientes por solicitud" value={solTotal > 0 ? (pendTotal / solTotal).toFixed(2) : '—'} foot={`${nf(pendTotal)} pendientes en ${nf(solTotal)} solicitudes DAC`} tono="naranja" />
+      </div>
 
       <div className="kpis">
         <Kpi label="Aprobadas" value={pct(r.aprobadas, r.total)} foot={`${nf(r.aprobadas)} de ${nf(r.total)}`} tono="verde" />
