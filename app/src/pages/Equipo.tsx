@@ -57,7 +57,8 @@ export default function Equipo() {
   // Subpáginas de Equipo y DAC: cada una muestra solo su parte, para no bajar tanto en la página
   const [pestana, setPestana] = useState<'dac' | 'prod' | 'resp' | 'mes'>('dac')
   // Filtro: false = todo lo DAC antes de formalización; true = solo analistas
-  const [soloAnalistas, setSoloAnalistas] = useState(false)
+  // Análisis fijo: solo analistas DAC (no se elige en pantalla, para no cargar los filtros)
+  const soloAnalistas = true
   // Filtro de PENDIENTES del equipo DAC (por defecto: todas)
   const [pend, setPend] = useState<'hasta_uno' | 'todas' | 'sin' | 'una' | 'dos_o_mas'>('todas')
   // VERIFICADOR MOTORIZADO: false = excluido del tiempo DAC (por defecto); en "Solo analistas" siempre se excluye
@@ -131,23 +132,22 @@ export default function Equipo() {
         ))}
       </div>
 
-      {(pestana === 'dac' || pestana === 'prod') && <details className="filtros-dac" open><summary>Filtros del equipo DAC</summary><div className="filtros-resumen">
-        <div className="grupo-roles">
-          <span className="etiqueta-roles">¿Quiénes?</span>
-          <button type="button" className={!soloAnalistas ? 'pestana activa' : 'pestana'} onClick={() => setSoloAnalistas(false)}>Todo el DAC</button>
-          <button type="button" className={soloAnalistas ? 'pestana activa' : 'pestana'} onClick={() => setSoloAnalistas(true)}>Solo analistas</button>
-        </div>
-        <div className="grupo-roles">
-          <span className="etiqueta-roles">¿Con cuántos PENDIENTES?</span>
-          {([['hasta_uno', 'Hasta 1'], ['todas', 'Todas'], ['sin', 'Ninguno'], ['una', 'Exactamente 1'], ['dos_o_mas', '2 o más']] as const).map(([k, t]) => (
-            <button key={k} type="button" className={pend === k ? 'pestana activa' : 'pestana'} onClick={() => setPend(k)}>{t}</button>
-          ))}
-        </div>
-        <div className="grupo-roles">
-          <span className="etiqueta-roles">¿Verificador motorizado?</span>
-          <button type="button" className={!verif ? 'pestana activa' : 'pestana'} onClick={() => setVerif(false)}>Excluir</button>
-          <button type="button" className={verif ? 'pestana activa' : 'pestana'} onClick={() => setVerif(true)}>Incluir</button>
-        </div>
+      {(pestana === 'dac' || pestana === 'prod') && <details className="filtros-dac"><summary>Filtros del equipo DAC</summary><div className="filtros-resumen">
+        <label>Con cuántos PENDIENTES
+          <select value={pend} onChange={(e) => setPend(e.target.value as typeof pend)}>
+            <option value="todas">Todas</option>
+            <option value="sin">Ninguno</option>
+            <option value="hasta_uno">Hasta 1</option>
+            <option value="una">Exactamente 1</option>
+            <option value="dos_o_mas">2 o más</option>
+          </select>
+        </label>
+        <label>Verificador motorizado
+          <select value={verif ? 'incluir' : 'excluir'} onChange={(e) => setVerif(e.target.value === 'incluir')}>
+            <option value="excluir">Excluir</option>
+            <option value="incluir">Incluir</option>
+          </select>
+        </label>
       </div></details>}
 
       {(pestana === 'dac' || pestana === 'prod' || pestana === 'mes') && (

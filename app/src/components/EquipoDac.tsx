@@ -133,12 +133,12 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
             <h2>Solicitudes ingresadas al DAC por día del mes y hora</h2>
             <p className="sub">Cada celda cuenta las solicitudes que entraron al DAC ese día del mes a esa hora</p>
             <Grafico height={420} data={[{
-              type: 'heatmap', x: horas.map((_, h) => `${h}:00`), y: Array.from({ length: 31 }, (_, i) => i + 1),
-              z: Array.from({ length: 31 }, (_, d) => Array.from({ length: 24 }, (_, h) => dato.flujo_dia_hora.find((x) => x.dia === d + 1 && x.hora === h)?.n ?? 0)),
-              zmin: 0, colorscale: [[0, '#F2F4F7'], [0.5, PALETA.verde], [1, PALETA.navy]], hovertemplate: 'día %{y}, %{x}: %{z} solicitudes<extra></extra>',
+              type: 'heatmap', x: Array.from({ length: 31 }, (_, i) => i + 1), y: horas.map((_, h) => `${h}:00`),
+              z: Array.from({ length: 24 }, (_, h) => Array.from({ length: 31 }, (_, d) => dato.flujo_dia_hora.find((x) => x.dia === d + 1 && x.hora === h)?.n ?? 0)),
+              zmin: 0, colorscale: [[0, '#F2F4F7'], [0.5, PALETA.verde], [1, PALETA.navy]], hovertemplate: 'día %{x}, %{y}: %{z} solicitudes<extra></extra>',
               colorbar: { title: { text: 'Solicitudes', side: 'right' }, thickness: 12, len: 0.9, outlinewidth: 0, tickfont: { size: 11 } },
             }]}
-              layout={{ showlegend: false, margin: { t: 10, r: 10, b: 50, l: 60 }, xaxis: { title: { text: 'Hora' }, tickangle: -45, dtick: 2 }, yaxis: { title: { text: 'Día del mes' }, dtick: 1, autorange: 'reversed' } }} />
+              layout={{ showlegend: false, margin: { t: 10, r: 10, b: 50, l: 60 }, xaxis: { title: { text: 'Día del mes' }, dtick: 1 }, yaxis: { title: { text: 'Hora' }, autorange: 'reversed' } }} />
           </>
         ) : (
           <>
