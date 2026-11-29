@@ -94,6 +94,7 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
         <Kpi label="Lead time" value={dato.lead_time.promedio_creacion_dias?.toFixed(1) ?? '—'} foot="días, creación a resolución" tono="navy" />
       </div>
 
+      <div className="grid-dos">
       <div className="tarjeta-seccion">
         <h2>Lead time por analista y jefatura</h2>
         <p className="sub">Horas hábiles que cada persona tuvo las solicitudes</p>
@@ -120,6 +121,7 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
           })()}</tbody>
         </table>
       </div>
+      </div>
 
       <div className="tarjeta-seccion">
         <div className="grupo-roles">
@@ -133,9 +135,10 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
             <Grafico height={420} data={[{
               type: 'heatmap', x: horas.map((_, h) => `${h}:00`), y: Array.from({ length: 31 }, (_, i) => i + 1),
               z: Array.from({ length: 31 }, (_, d) => Array.from({ length: 24 }, (_, h) => dato.flujo_dia_hora.find((x) => x.dia === d + 1 && x.hora === h)?.n ?? 0)),
-              colorscale: [[0, '#F2F4F7'], [1, PALETA.verde]], hovertemplate: 'día %{y}, %{x}: %{z} solicitudes<extra></extra>',
+              zmin: 0, colorscale: [[0, '#F2F4F7'], [0.5, PALETA.verde], [1, PALETA.navy]], hovertemplate: 'día %{y}, %{x}: %{z} solicitudes<extra></extra>',
+              colorbar: { title: { text: 'Solicitudes', side: 'right' }, thickness: 12, len: 0.9, outlinewidth: 0, tickfont: { size: 11 } },
             }]}
-              layout={{ showlegend: false, xaxis: { title: { text: 'Hora' } }, yaxis: { title: { text: 'Día del mes' }, dtick: 1, autorange: 'reversed' } }} />
+              layout={{ showlegend: false, margin: { t: 10, r: 10, b: 50, l: 60 }, xaxis: { title: { text: 'Hora' }, tickangle: -45, dtick: 2 }, yaxis: { title: { text: 'Día del mes' }, dtick: 1, autorange: 'reversed' } }} />
           </>
         ) : (
           <>
