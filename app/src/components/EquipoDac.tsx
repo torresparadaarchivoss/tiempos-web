@@ -83,27 +83,15 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
   return (
     <>
       {parte === 'dac' && <>
-      <h2 className="seccion">Equipo DAC</h2>
-      <p className="sub">Solo roles DAC. Excluye solicitudes de prueba. Pendientes, tipo, canal y verificador según los filtros.</p>
-
-      <div className="kpis">
-        <Kpi label="Minutos óptimos por solicitud" value={dato.capacidad.minutos_optimos != null ? `${dato.capacidad.minutos_optimos.toFixed(1)} min` : '—'} foot="promedio por movimiento, sin PENDIENTE" tono="verde" />
-        <Kpi label="Teórico diario por analista" value={dato.capacidad.max_teorico_dia?.toFixed(2) ?? '—'} foot="solicitudes por día hábil" tono="navy" />
-        <Kpi label="Promedio sin pendientes" value={hh(promSinPend, 2)} foot="promedio de analistas DAC" tono="cielo" />
-        <Kpi label="Pendientes por solicitud" value={solTotal > 0 ? (pendTotal / solTotal).toFixed(2) : '—'} foot={`${nf(pendTotal)} pendientes en ${nf(solTotal)} solicitudes DAC`} tono="naranja" />
-      </div>
-
+      {/* Un solo bloque de indicadores clave, en orden de lectura gerencial */}
       <div className="kpis">
         <Kpi label="Aprobadas" value={pct(r.aprobadas, r.total)} foot={`${nf(r.aprobadas)} de ${nf(r.total)}`} tono="verde" />
-        <Kpi label="Rechazadas" value={pct(r.rechazadas, r.total)} foot={`Rechazo en recepción: ${pct(r.rech_recepcion, r.total)}`} tono="naranja" />
-        <Kpi label="Deserción" value={pct(r.desercion, r.total)} tono="naranja" />
-        <Kpi label="En proceso" value={pct(r.en_proceso, r.total)} tono="cielo" />
-      </div>
-
-      <div className="kpis">
-        <Kpi label="Promedio desde creación hasta resolución" value={dato.lead_time.promedio_creacion_dias?.toFixed(1) ?? '—'} foot="días" tono="navy" />
-        <Kpi label="Promedio desde Por Asignar Analista" value={dato.lead_time.promedio_asignacion_dias?.toFixed(1) ?? '—'} foot="días" tono="navy" />
-        <Kpi label="Horas hábiles desde Por Asignar Analista" value={hh(dato.lead_time.promedio_hh_asignacion)} foot="promedio por solicitud" tono="cielo" />
+        <Kpi label="Rechazadas" value={pct(r.rechazadas, r.total)} foot={`Recepción: ${pct(r.rech_recepcion, r.total)}`} tono="naranja" />
+        <Kpi label="Minutos óptimos" value={dato.capacidad.minutos_optimos != null ? `${dato.capacidad.minutos_optimos.toFixed(1)} min` : '—'} foot="por movimiento, sin PENDIENTE" tono="verde" />
+        <Kpi label="Teórico diario" value={dato.capacidad.max_teorico_dia?.toFixed(2) ?? '—'} foot="solicitudes por analista" tono="navy" />
+        <Kpi label="Promedio sin pendientes" value={hh(promSinPend, 2)} foot="analistas DAC" tono="cielo" />
+        <Kpi label="Pendientes por solicitud" value={solTotal > 0 ? (pendTotal / solTotal).toFixed(2) : '—'} foot={`${nf(pendTotal)} en ${nf(solTotal)} solicitudes`} tono="naranja" />
+        <Kpi label="Lead time" value={dato.lead_time.promedio_creacion_dias?.toFixed(1) ?? '—'} foot="días, creación a resolución" tono="navy" />
       </div>
 
       <div className="tarjeta-seccion">
