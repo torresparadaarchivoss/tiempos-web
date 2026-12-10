@@ -10,6 +10,14 @@ import { Cabecera } from '../components/ui'
 // Roles que cuentan en Equipo y DAC. ANALISTA ya no se ofrece: no cuenta como analista DAC.
 const ROLES = ['DAC', 'JEFATURA DAC', 'JEFATURA', 'OTRO']
 const ROL_LEGADO = 'ANALISTA'
+// Etiquetas claras: el rol DAC es el analista; los demás roles son asociados del DAC
+const ETIQUETA_ROL: Record<string, string> = {
+  DAC: 'DAC: analista (cuenta en Equipo y DAC)',
+  'JEFATURA DAC': 'JEFATURA DAC (asociado DAC)',
+  JEFATURA: 'JEFATURA (no cuenta en DAC)',
+  OTRO: 'OTRO (asociado DAC)',
+  [ROL_LEGADO]: 'ANALISTA (no cuenta en DAC: cambiar a DAC)',
+}
 
 type Usuario = { usuario: string; canal: string | null; rol: string | null; activo: boolean }
 type Fila = { usuario: string; canal: string; rol: string; activo: boolean; clasificado: boolean }
@@ -43,6 +51,8 @@ export default function Parametros() {
       sb.from('parametro_pais').select('clave, valor').eq('id_pais', pais.id_pais),
       sb.from('asueto').select('fecha, descripcion').eq('id_pais', pais.id_pais).order('fecha'),
     ])
+    const errores = [u.error, real.error, p.error, a.error].filter(Boolean).map((e) => e!.message)
+    if (errores.length) avisar('No se pudieron cargar todos los datos: ' + errores.join(' · '), false)
     const clasificados: Fila[] = ((u.data as Usuario[]) ?? []).map((x) => ({
       usuario: x.usuario, canal: x.canal ?? '', rol: x.rol ?? '', activo: x.activo, clasificado: true,
     }))
@@ -195,7 +205,7 @@ export default function Parametros() {
 
         <div className="filtros-resumen">
           <span className="sub">{seleccion.size} seleccionados</span>
-          <label>Rol<select value={bulkRol} onChange={(e) => setBulkRol(e.target.value)}>{ROLES.map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
+          <label>Rol<select value={bulkRol} onChange={(e) => setBulkRol(e.target.value)}>{ROLES.map((r) => <option key={r} value={r}>{ETIQUETA_ROL[r]}</option>)}</select></label>
           <button type="button" className="pestana" onClick={() => aplicarASeleccion('rol', bulkRol)}>Aplicar rol a seleccionados</button>
           <button type="button" className="pestana" onClick={() => aplicarASeleccion('rol', '')}>Quitar rol a seleccionados</button>
           <label>Canal<input type="text" value={bulkCanal} onChange={(e) => setBulkCanal(e.target.value)} /></label>
@@ -222,7 +232,7 @@ export default function Parametros() {
                 <td>
                   <select value={f.rol} onChange={(e) => cambiar(f.usuario, 'rol', e.target.value)}>
                     <option value="">Sin rol</option>
-                    {opcionesRol(f.rol).map((r) => <option key={r} value={r}>{r === ROL_LEGADO ? 'ANALISTA (no cuenta en DAC)' : r}</option>)}
+                    {opcionesRol(f.rol).map((r) => <option key={r} value={r}>{ETIQUETA_ROL[r] ?? r}</option>)}
                   </select>
                 </td>
                 <td><input type="checkbox" checked={f.activo} onChange={(e) => cambiar(f.usuario, 'activo', e.target.checked)} /></td>
