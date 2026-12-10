@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { sb } from './supabase'
 
 export type Pais = { id_pais: number; codigo: string; nombre: string }
-export type Perfil = { user_id: string; nombre: string; es_admin: boolean; activo: boolean }
+export type Perfil = { user_id: string; nombre: string; es_admin: boolean; activo: boolean; debe_cambiar_clave: boolean }
 
 type Estado = {
   session: Session | null
@@ -11,6 +11,7 @@ type Estado = {
   paises: Pais[]
   cargando: boolean
   salir: () => Promise<void>
+  recargar: () => Promise<void>
 }
 
 const AuthCtx = createContext<Estado | null>(null)
@@ -30,7 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
     const [{ data: p }, { data: pa }] = await Promise.all([
-      sb.from('perfil').select('user_id, nombre, es_admin, activo').eq('user_id', s.user.id).maybeSingle(),
+      sb.from('perfil').select('user_id, nombre, es_admin, activo, debe_cambiar_clave').eq('user_id', s.user.id).maybeSingle(),
       sb.from('pais').select('id_pais, codigo, nombre').order('id_pais'),
     ])
     setPerfil((p as Perfil) ?? null)
@@ -54,8 +55,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await sb.auth.signOut()
   }
 
+  // Vuelve a leer el perfil (por ejemplo, después de cambiar la contraseña)
+  const recargar = async () => {
+    await cargarUsuario(session)
+  }
+
   return (
-    <AuthCtx.Provider value={{ session, perfil, paises, cargando, salir }}>
+    <AuthCtx.Provider value={{ session, perfil, paises, cargando, salir, recargar }}>
       {children}
     </AuthCtx.Provider>
   )

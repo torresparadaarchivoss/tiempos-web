@@ -13,6 +13,7 @@ import Equipo from './pages/Equipo'
 import Parametros from './pages/Parametros'
 import ErrorBoundary from './components/ErrorBoundary'
 import Comparativo from './pages/Comparativo'
+import CambiarClave from './pages/CambiarClave'
 
 // Solo el administrador ve Parámetros; los visualizadores son redirigidos al Resumen
 function SoloAdmin({ children }: { children: ReactNode }) {
@@ -23,9 +24,11 @@ function SoloAdmin({ children }: { children: ReactNode }) {
 }
 
 function Protegido({ children }: { children: ReactNode }) {
-  const { session, cargando } = useAuth()
+  const { session, perfil, cargando } = useAuth()
   if (cargando) return <p className="cargando">Cargando…</p>
   if (!session) return <Navigate to="/login" replace />
+  // Contraseña genérica: no puede usar el sitio hasta cambiarla
+  if (perfil?.debe_cambiar_clave) return <CambiarClave />
   return children
 }
 
