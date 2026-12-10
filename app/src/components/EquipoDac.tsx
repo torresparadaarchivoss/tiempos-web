@@ -22,6 +22,9 @@ type DacDato = {
   asesores: Asesor[]
   capacidad: { hh_promedio_estadia: number | null; minutos_optimos: number | null; max_teorico_dia: number | null; max_observado_dia: number }
 }
+// Tiempos por analista: solicitudes cuyo tiempo es menor o igual a cada encabezado (de 5 en 5 minutos)
+// Tope de 40 min: lo que tarda más va a la columna "+40" (casos como preaprobado que aún no se tratan)
+type Distribucion = { cabeceras: number[]; filas: { usuario: string; total: number; valores: number[]; mas: number }[] }
 type Mes = { tiempos: { mes: string; promedio_dias: number | null; n: number }[]; productividad: { mes: string; solicitudes: number; personas: number }[] }
 
 const pct = (a: number, b: number) => (b > 0 ? `${((a / b) * 100).toFixed(1)}%` : '—')
@@ -43,7 +46,16 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
   const [dato, setDato] = useState<DacDato | null>(null)
   const [mes, setMes] = useState<Mes | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [vista, setVista] = useState<'mapa' | 'horas'>('mapa')
+  const [tiempos, setTiempos] = useState<Distribucion | null>(null)
+  const [vista, setVista] = useState<'tiempos' | 'mapa'>('tiempos')
+
+  useEffect(() => {
+    let vivo = true
+    sb.rpc('equipo_dac_tiempos', { p_pais: idPais, p_desde: desde, p_hasta: hasta, p_tipos: tiposConsulta(tipo), p_etapas: etapaConsulta(etapa) }).then(({ data, error: err }) => {
+      if (vivo && !err && data) setTiempos(data as Distribucion)
+    })
+    return () => { vivo = false }
+  }, [idPais, desde, hasta, tipo, etapa])
 
   useEffect(() => {
     let vivo = true
@@ -125,10 +137,37 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
 
       <div className="tarjeta-seccion">
         <div className="grupo-roles">
+          <button type="button" className={vista === 'tiempos' ? 'pestana activa' : 'pestana'} onClick={() => setVista('tiempos')}>Tiempos por analista</button>
           <button type="button" className={vista === 'mapa' ? 'pestana activa' : 'pestana'} onClick={() => setVista('mapa')}>Solicitudes ingresadas</button>
-          <button type="button" className={vista === 'horas' ? 'pestana activa' : 'pestana'} onClick={() => setVista('horas')}>Horas pico</button>
         </div>
-        {vista === 'mapa' ? (
+        {vista === 'tiempos' ? (
+          <>
+            <h2>Solicitudes por analista según su tiempo</h2>
+            <p className="sub">Cada celda cuenta las solicitudes del analista que tardaron igual o menos que el encabezado (minutos hábiles). Mismo cálculo que el tiempo óptimo.</p>
+            {!tiempos || tiempos.cabeceras.length === 0 ? (
+              <p className="sub">Sin solicitudes con tiempo en el periodo.</p>
+            ) : (
+              <div className="tabla-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Analista</th><th>Solicitudes</th>
+                      {tiempos.cabeceras.map((c) => <th key={c}>-{c}</th>)}
+                      <th>+40</th>
+                    </tr>
+                  </thead>
+                  <tbody>{tiempos.filas.map((f) => (
+                    <tr key={f.usuario}>
+                      <td>{f.usuario}</td><td>{f.total}</td>
+                      {f.valores.map((v, i) => <td key={i}>{v}</td>)}
+                      <td>{f.mas}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </>
+        ) : vista === 'mapa' ? (
           <>
             <h2>Solicitudes ingresadas al DAC por día del mes y hora</h2>
             <p className="sub">Cada celda cuenta las solicitudes que entraron al DAC ese día del mes a esa hora</p>
@@ -140,14 +179,7 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
             }]}
               layout={{ showlegend: false, margin: { t: 10, r: 10, b: 50, l: 60 }, xaxis: { title: { text: 'Día del mes' }, dtick: 2, tickfont: { size: 11 } }, yaxis: { title: { text: 'Hora' }, autorange: 'reversed', tickfont: { size: 10 }, automargin: true } }} />
           </>
-        ) : (
-          <>
-            <h2>Horas pico de ingreso</h2>
-            <p className="sub">Solicitudes que ingresaron al DAC por hora del día</p>
-            <Grafico height={320} data={[{ type: 'bar', x: horas.map((_, h) => `${h}:00`), y: horas, marker: { color: PALETA.cielo } }]}
-              layout={{ showlegend: false, yaxis: { title: { text: 'Solicitudes' } } }} />
-          </>
-        )}
+        ) : null}
       </div>
 
       </>}
