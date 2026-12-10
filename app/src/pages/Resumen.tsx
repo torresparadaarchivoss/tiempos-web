@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { useContexto, mesDe, finDeMes } from '../lib/contexto'
-import { listaTipos, unificarTipo, etiquetaResultado } from '../lib/tipos'
+import { listaTipos, unificarTipo, etiquetaResultado, listaEtapas } from '../lib/tipos'
+import { leerTodas } from '../lib/paginar'
 import { ymd } from '../lib/fechas'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
 import LeadTimeMes from '../components/LeadTimeMes'
 
 // Resumen: cifras agregadas por mes, tipo y resultado (tabla resumen_mensual). Sin datos por solicitud.
 type Fila = {
-  mes: string; tipo_solicitud: string; resultado_final: string; creadas: number; formalizadas: number
+  mes: string; tipo_solicitud: string; etapa: string; resultado_final: string; creadas: number; formalizadas: number
   suma_hh_formalizado: number; dentro_sla: number; hasta_8_hh: number; de_8_a_16_hh: number
   de_16_a_24_hh: number; mas_de_24_hh: number
 }
@@ -30,26 +31,29 @@ export default function Resumen() {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [tipo, setTipo] = useState(TODOS)
+  const [etapa, setEtapa] = useState(TODOS)
 
   useEffect(() => {
     let vivo = true
     setCargando(true)
     setError(null)
-    sb.from('resumen_mensual')
-      .select('mes, tipo_solicitud, resultado_final, creadas, formalizadas, suma_hh_formalizado, dentro_sla, hasta_8_hh, de_8_a_16_hh, de_16_a_24_hh, mas_de_24_hh')
+    leerTodas<Fila>((a, b) => sb.from('resumen_mensual')
+      .select('mes, tipo_solicitud, etapa, resultado_final, creadas, formalizadas, suma_hh_formalizado, dentro_sla, hasta_8_hh, de_8_a_16_hh, de_16_a_24_hh, mas_de_24_hh')
       .eq('id_pais', pais.id_pais)
-      .order('mes')
-      .then(({ data, error: err }) => {
-        if (!vivo) return
-        if (err) setError('No se pudieron cargar las cifras: ' + err.message)
-        setFilas((data as Fila[]) ?? [])
-        setCargando(false)
-      })
+      .order('mes').order('tipo_solicitud').order('etapa').order('resultado_final')
+      .range(a, b),
+    ).then(({ data, error: err }) => {
+      if (!vivo) return
+      if (err) setError('No se pudieron cargar las cifras: ' + err)
+      setFilas(data)
+      setCargando(false)
+    })
     return () => { vivo = false }
   }, [pais.id_pais])
 
   const meses = useMemo(() => [...new Set(filas.map((x) => x.mes))].sort(), [filas])
   const tipos = useMemo(() => listaTipos(filas.map((x) => x.tipo_solicitud)), [filas])
+  const etapas = useMemo(() => listaEtapas(filas.map((x) => x.etapa)), [filas])
   // Meses del periodo compartido, ajustados a los meses que tienen datos
   const primero = meses[0] ?? ''
   const ultimo = meses[meses.length - 1] ?? ''
@@ -62,8 +66,10 @@ export default function Resumen() {
     setPeriodo({ desde: m < mesDe(periodo.desde) ? m : periodo.desde, hasta: fin })
   }
   const f = useMemo(
-    () => filas.filter((x) => x.mes >= mDesde && x.mes <= mHasta && (tipo === TODOS || unificarTipo(x.tipo_solicitud) === tipo)),
-    [filas, mDesde, mHasta, tipo],
+    () => filas.filter((x) => x.mes >= mDesde && x.mes <= mHasta
+      && (tipo === TODOS || unificarTipo(x.tipo_solicitud) === tipo)
+      && (etapa === TODOS || (x.etapa || 'SIN CATEGORIZAR') === etapa)),
+    [filas, mDesde, mHasta, tipo, etapa],
   )
 
   if (cargando) return <div className="resumen"><Cabecera kicker="Resumen" titulo="Formalizar a tiempo también es Impactar Vidas" pose="prestamito_corriendo" /><p className="cargando">Cargando cifras de {pais.nombre}…</p></div>
@@ -131,6 +137,7 @@ export default function Resumen() {
         <label>Desde<select value={mDesde} onChange={(e) => cambiarDesde(e.target.value)}>{meses.map((m) => <option key={m} value={m}>{etiquetaMes(m)}</option>)}</select></label>
         <label>Hasta<select value={mHasta} onChange={(e) => cambiarHasta(e.target.value)}>{meses.map((m) => <option key={m} value={m}>{etiquetaMes(m)}</option>)}</select></label>
         <label>Tipo de solicitud<select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value={TODOS}>Todos</option>{tipos.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
+        <label>Categorización<select value={etapa} onChange={(e) => setEtapa(e.target.value)}><option value={TODOS}>Todas</option>{etapas.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
       </div>
 
       <div className="kpis">
@@ -201,7 +208,7 @@ export default function Resumen() {
         </div>
       </div>
 
-      <LeadTimeMes idPais={pais.id_pais} sla={SLA_HH} desde={mDesde} hasta={mHasta} tipo={tipo === TODOS ? '' : tipo} />
+      <LeadTimeMes idPais={pais.id_pais} sla={SLA_HH} desde={mDesde} hasta={mHasta} tipo={tipo === TODOS ? '' : tipo} etapa={etapa === TODOS ? '' : etapa} />
 
       <div className="preguntas">
         <h2>Preguntas y respuestas</h2>

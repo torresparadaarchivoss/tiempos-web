@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { Kpi, Grafico, PALETA } from '../components/ui'
-import { tiposConsulta } from '../lib/tipos'
+import { tiposConsulta, etapaConsulta } from '../lib/tipos'
 
 // Sección DAC (función equipo_dac y equipo_dac_mes). Solo roles DAC; sin solicitudes de prueba;
 // solicitudes con a lo sumo un paso por PENDIENTES.
@@ -39,7 +39,7 @@ const ASOCIADOS = ['DAC', 'JEFATURA DAC', 'OTRO']
 
 export type Pendientes = 'hasta_uno' | 'todas' | 'sin' | 'una' | 'dos_o_mas'
 
-export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, pend, verif, tipo, canal }: { idPais: number; desde: string; hasta: string; parte: 'dac' | 'prod' | 'mes'; soloAnalistas: boolean; pend: Pendientes; verif: boolean; tipo: string; canal: string }) {
+export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, pend, verif, tipo, etapa, canal }: { idPais: number; desde: string; hasta: string; parte: 'dac' | 'prod' | 'mes'; soloAnalistas: boolean; pend: Pendientes; verif: boolean; tipo: string; etapa: string; canal: string }) {
   const [dato, setDato] = useState<DacDato | null>(null)
   const [mes, setMes] = useState<Mes | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -47,7 +47,7 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
 
   useEffect(() => {
     let vivo = true
-    sb.rpc('equipo_dac', { p_pais: idPais, p_desde: desde, p_hasta: hasta, p_solo_analistas: soloAnalistas, p_asociados: ASOCIADOS, p_pend: pend, p_tipos: tiposConsulta(tipo), p_canales: canal ? [canal] : null, p_verif: verif }).then(({ data, error: err }) => {
+    sb.rpc('equipo_dac', { p_pais: idPais, p_desde: desde, p_hasta: hasta, p_solo_analistas: soloAnalistas, p_asociados: ASOCIADOS, p_pend: pend, p_tipos: tiposConsulta(tipo), p_etapas: etapaConsulta(etapa), p_canales: canal ? [canal] : null, p_verif: verif }).then(({ data, error: err }) => {
       if (!vivo) return
       if (err) setError('No se pudo calcular el equipo DAC: ' + err.message)
       else {
@@ -57,7 +57,7 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
       }
     })
     return () => { vivo = false }
-  }, [idPais, desde, hasta, soloAnalistas, pend, verif, tipo, canal])
+  }, [idPais, desde, hasta, soloAnalistas, pend, verif, tipo, etapa, canal])
 
   // Series mensuales: no dependen del periodo ni de los filtros de la página
   useEffect(() => {
@@ -87,9 +87,9 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
       <div className="kpis">
         <Kpi label="Aprobadas" value={pct(r.aprobadas, r.total)} foot={`${nf(r.aprobadas)} de ${nf(r.total)}`} tono="verde" />
         <Kpi label="Rechazadas" value={pct(r.rechazadas, r.total)} foot={`Recepción: ${pct(r.rech_recepcion, r.total)}`} tono="naranja" />
-        <Kpi label="Minutos óptimos" value={dato.capacidad.minutos_optimos != null ? `${dato.capacidad.minutos_optimos.toFixed(1)} min` : '—'} foot="por movimiento, sin PENDIENTE" tono="verde" />
-        <Kpi label="Teórico diario" value={dato.capacidad.max_teorico_dia?.toFixed(2) ?? '—'} foot="solicitudes por analista" tono="navy" />
-        <Kpi label="Promedio sin pendientes" value={hh(promSinPend, 2)} foot="analistas DAC" tono="cielo" />
+        <Kpi label="Minutos óptimos" value={dato.capacidad.minutos_optimos != null ? `${dato.capacidad.minutos_optimos.toFixed(1)} min` : '—'} foot="suma de estados DAC por solicitud, sin PENDIENTE ni estados de aprobación" tono="verde" />
+        <Kpi label="Teórico diario"value={dato.capacidad.max_teorico_dia?.toFixed(2) ?? '—'} foot="solicitudes por analista" tono="navy" />
+        <Kpi label="Tiempo por solicitud" value={hh(promSinPend, 2)} foot="analistas DAC, sin pendientes ni aprobación" tono="cielo" />
         <Kpi label="Pendientes por solicitud" value={solTotal > 0 ? (pendTotal / solTotal).toFixed(2) : '—'} foot={`${nf(pendTotal)} en ${nf(solTotal)} solicitudes`} tono="naranja" />
         <Kpi label="Lead time" value={dato.lead_time.promedio_creacion_dias?.toFixed(1) ?? '—'} foot="días, creación a resolución" tono="navy" />
       </div>
@@ -153,7 +153,7 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
       </>}
       {parte === 'prod' && <>
       <div className="kpis">
-        <Kpi label="Minutos óptimos por solicitud" value={dato.capacidad.minutos_optimos != null ? `${dato.capacidad.minutos_optimos.toFixed(1)} min` : '—'} foot="promedio por movimiento DAC, sin PENDIENTE" tono="verde" />
+        <Kpi label="Minutos óptimos por solicitud" value={dato.capacidad.minutos_optimos != null ? `${dato.capacidad.minutos_optimos.toFixed(1)} min` : '—'} foot="suma de estados DAC por solicitud, sin PENDIENTE ni estados de aprobación" tono="verde" />
         <Kpi label="Teórico diario por analista" value={dato.capacidad.max_teorico_dia?.toFixed(2) ?? '—'} foot="solicitudes: 540 min ÷ minutos óptimos" tono="navy" />
         <Kpi label="Máximo observado en un día" value={dato.capacidad.max_observado_dia} foot="solicitudes distintas, un analista, un día" tono="naranja" />
       </div>
@@ -162,7 +162,7 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
         <p className="sub">Solo analistas DAC. Solicitudes distintas por día hábil del periodo ({dato.dias_habiles} días). Teórico diario = 9 HH ÷ tiempo óptimo</p>
         <div className="tabla-scroll">
           <table>
-            <thead><tr><th>Usuario</th><th>Solicitudes</th><th>Por día hábil</th><th>Teórico diario</th><th>Diferencia diaria</th><th>Promedio sin pendientes</th></tr></thead>
+            <thead><tr><th>Usuario</th><th>Solicitudes</th><th>Por día hábil</th><th>Teórico diario</th><th>Diferencia diaria</th><th>Tiempo por solicitud</th></tr></thead>
             <tbody>{dato.productividad.filter((p) => p.rol === 'DAC').map((p) => (
               <tr key={p.usuario}><td>{p.usuario}</td><td>{nf(p.solicitudes)}</td><td>{p.por_dia.toFixed(2)}</td>
                 <td>{p.teorico == null ? '—' : p.teorico.toFixed(2)}</td>
@@ -171,7 +171,7 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
             ))}</tbody>
           </table>
         </div>
-        <p className="sub">Promedio sin pendientes: horas hábiles por estadía en todos los estados, excepto PENDIENTE.</p>
+        <p className="sub">Tiempo por solicitud de cada analista: suma de sus HH hábiles en cada solicitud, sin PENDIENTE ni estados de aprobación o expediente (misma regla que el tiempo óptimo).</p>
       </div>
 
       <div className="tarjeta-seccion">

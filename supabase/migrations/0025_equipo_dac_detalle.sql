@@ -2,6 +2,7 @@
 -- Equipo DAC, detalle en Productividad por analista:
 --   a) Tiempo promedio por analista sin contar estados PENDIENTE (promedio por estadía, HH hábiles).
 --   b) Teórico vs actual por analista DAC, diario: teórico = 9 HH ÷ tiempo óptimo; actual = solicitudes por día hábil.
+--      Tiempo óptimo = promedio por solicitud de la suma de HH de sus estadías DAC (sin PENDIENTE).
 --   c) Asesores: pendientes generados por solicitud y rechazos (recepción y analista).
 -- Reemplaza equipo_dac de 0021 (misma firma). equipo_dac_mes no cambia.
 -- Definiciones:
@@ -118,13 +119,20 @@ lt_resumen as (
            avg(hh_asignacion) as promedio_hh_asignacion
     from lt
 ),
+lt_sol as (   -- HH por solicitud de cada analista: suma de sus estadías, sin PENDIENTE ni estados de aprobación/expediente
+    select usuario, rol, solicitud, sum(horas_habiles) as hh from dac
+    where upper(estado) not like 'PENDIENTE%'
+      and upper(trim(estado)) not in ('APROBADO', 'APROBADO INFORMA', 'FORMALIZADO', 'EXPEDIENTE COMPLETO', 'EXPEDIENTE INCOMPLETO', 'PRE ANALISIS')
+    group by usuario, rol, solicitud
+),
 lt_persona as (
-    select usuario, rol, count(*) as estadias, count(distinct solicitud) as solicitudes,
-           round(avg(horas_habiles)::numeric, 1) as promedio_hh,
-           round(sum(horas_habiles)::numeric, 1) as horas,
-           -- promedio por estadía en todos los estados excepto PENDIENTE (HH hábiles)
-           round((avg(horas_habiles) filter (where upper(estado) not like 'PENDIENTE%'))::numeric, 2) as promedio_hh_sin_pend
-    from dac group by usuario, rol
+    select d.usuario, d.rol, count(*) as estadias, count(distinct d.solicitud) as solicitudes,
+           round(avg(d.horas_habiles)::numeric, 1) as promedio_hh,
+           round(sum(d.horas_habiles)::numeric, 1) as horas,
+           -- promedio por solicitud del analista (suma de sus estadías válidas, HH hábiles), solo solicitudes con HH > 0
+           (select round(avg(s.hh) filter (where s.hh > 0)::numeric, 2) from lt_sol s
+             where s.usuario = d.usuario and s.rol = d.rol) as promedio_hh_sin_pend
+    from dac d group by d.usuario, d.rol
 ),
 -- ===== Flujo de ingreso al equipo =====
 ingreso as (select solicitud, min(fecha_hora) as t from dac group by solicitud),
@@ -132,13 +140,22 @@ flujo_dia as (select extract(day from t)::int as dia, count(*) as n from ingreso
 flujo_hora as (select extract(hour from t)::int as hora, count(*) as n from ingreso group by 1),
 flujo_dia_hora as (select extract(day from t)::int as dia, extract(hour from t)::int as hora, count(*) as n from ingreso group by 1, 2),
 -- ===== Productividad y capacidad =====
-dias_habiles as (
-    select count(*) as n from generate_series(p_desde::timestamp, p_hasta::timestamp, interval '1 day') d
-    where extract(isodow from d) < 6 and not exists (select 1 from public.asueto a where a.id_pais = p_pais and a.fecha = d::date)
+dias_habiles as (   -- días hábiles equivalentes: L-V = 1, sábado = 4 HH de 9 (0.44), domingo y asuetos = 0; igual que la página general
+    select greatest(coalesce(sum(case when extract(isodow from d) = 7 or a.fecha is not null then 0
+                                     when extract(isodow from d) = 6 then 14400
+                                     else 32400 end)::numeric / 32400, 0), 1) as n
+    from generate_series(p_desde::timestamp, p_hasta::timestamp, interval '1 day') d
+    left join public.asueto a on a.id_pais = p_pais and a.fecha = d::date
 ),
-optimo_hh as (   -- tiempo óptimo: promedio de HH por movimiento, sin PENDIENTE y con HH > 0
-    select avg(horas_habiles) as hh from dac
-    where horas_habiles > 0 and upper(estado) not like 'PENDIENTE%'
+optimo_ciclo as (   -- HH del ciclo DAC de cada solicitud: suma de sus estadías del equipo, sin estados que no son del analista
+    select solicitud, sum(horas_habiles) as hh_ciclo from dac
+    where upper(estado) not like 'PENDIENTE%'
+      and upper(trim(estado)) not in ('APROBADO', 'APROBADO INFORMA', 'FORMALIZADO', 'EXPEDIENTE COMPLETO', 'EXPEDIENTE INCOMPLETO', 'PRE ANALISIS')
+    group by solicitud
+),
+optimo_hh as (   -- tiempo óptimo: promedio del ciclo DAC por solicitud (solo ciclos con HH > 0)
+    select avg(hh_ciclo) as hh from optimo_ciclo
+    where hh_ciclo > 0
 ),
 prod_persona as (
     select d.usuario, d.rol, count(distinct d.solicitud) as solicitudes,
@@ -163,7 +180,7 @@ ases as (
     group by c.usuario, c.rol
 )
 select json_build_object(
-  'dias_habiles', (select n from dias_habiles),
+  'dias_habiles', (select round(n, 1) from dias_habiles),
   'resultados', (select json_build_object('total', total, 'aprobadas', aprobadas, 'rechazadas', rechazadas,
         'rech_recepcion', rech_recepcion, 'desercion', desercion, 'en_proceso', en_proceso) from resultados),
   'lead_time', (select json_build_object('n', n, 'promedio_creacion_dias', round(promedio_creacion::numeric, 1),

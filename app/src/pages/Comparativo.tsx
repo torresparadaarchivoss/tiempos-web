@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { useContexto, mesDe, finDeMes } from '../lib/contexto'
-import { listaTipos, unificarTipo, etiquetaResultado } from '../lib/tipos'
+import { listaTipos, unificarTipo, etiquetaResultado, listaEtapas } from '../lib/tipos'
+import { leerTodas } from '../lib/paginar'
 import { ymd } from '../lib/fechas'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
 
 // Comparativo regional: todos los países en una sola vista (overview e insights).
 // Usa solo cifras agregadas (resumen_mensual). Los tiempos salen de las formalizadas.
 type Fila = {
-  id_pais: number; mes: string; tipo_solicitud: string; resultado_final: string; creadas: number
+  id_pais: number; mes: string; tipo_solicitud: string; etapa: string; resultado_final: string; creadas: number
   formalizadas: number; suma_hh_formalizado: number; dentro_sla: number
   hasta_8_hh: number; de_8_a_16_hh: number; de_16_a_24_hh: number; mas_de_24_hh: number
 }
@@ -29,16 +30,20 @@ export default function Comparativo() {
   const [error, setError] = useState<string | null>(null)
   const { periodo, setPeriodo } = useContexto()
   const [tipo, setTipo] = useState('')
+  const [etapa, setEtapa] = useState('')
 
   useEffect(() => {
     let vivo = true
     Promise.all([
-      sb.from('resumen_mensual').select('id_pais, mes, tipo_solicitud, resultado_final, creadas, formalizadas, suma_hh_formalizado, dentro_sla, hasta_8_hh, de_8_a_16_hh, de_16_a_24_hh, mas_de_24_hh'),
+      leerTodas<Fila>((a, b) => sb.from('resumen_mensual')
+        .select('id_pais, mes, tipo_solicitud, etapa, resultado_final, creadas, formalizadas, suma_hh_formalizado, dentro_sla, hasta_8_hh, de_8_a_16_hh, de_16_a_24_hh, mas_de_24_hh')
+        .order('id_pais').order('mes').order('tipo_solicitud').order('etapa').order('resultado_final')
+        .range(a, b)),
       sb.from('pais').select('id_pais, codigo, nombre').order('id_pais'),
     ]).then(([r1, r2]) => {
       if (!vivo) return
-      if (r1.error || r2.error) setError('No se pudieron cargar las cifras: ' + (r1.error?.message ?? r2.error?.message))
-      setFilas((r1.data as Fila[]) ?? [])
+      if (r1.error || r2.error) setError('No se pudieron cargar las cifras: ' + (r1.error ?? r2.error?.message))
+      setFilas(r1.data)
       setPaises((r2.data as Pais[]) ?? [])
       setCargando(false)
     })
@@ -47,6 +52,7 @@ export default function Comparativo() {
 
   const meses = useMemo(() => [...new Set(filas.map((f) => f.mes))].sort(), [filas])
   const tipos = useMemo(() => listaTipos(filas.map((f) => f.tipo_solicitud)), [filas])
+  const etapas = useMemo(() => listaEtapas(filas.map((f) => f.etapa)), [filas])
   // Meses del periodo compartido, ajustados a los meses que tienen datos
   const primero = meses[0] ?? ''
   const ultimo = meses[meses.length - 1] ?? ''
@@ -59,8 +65,10 @@ export default function Comparativo() {
     setPeriodo({ desde: m < mesDe(periodo.desde) ? m : periodo.desde, hasta: fin })
   }
   const f = useMemo(
-    () => filas.filter((x) => x.mes >= mDesde && x.mes <= mHasta && (!tipo || unificarTipo(x.tipo_solicitud) === tipo)),
-    [filas, mDesde, mHasta, tipo],
+    () => filas.filter((x) => x.mes >= mDesde && x.mes <= mHasta
+      && (!tipo || unificarTipo(x.tipo_solicitud) === tipo)
+      && (!etapa || (x.etapa || 'SIN CATEGORIZAR') === etapa)),
+    [filas, mDesde, mHasta, tipo, etapa],
   )
 
   if (cargando) return <div className="resumen"><Cabecera kicker="Comparativo regional" titulo="Todos los países, una sola mirada" pose="prestamito_explicando" /><p className="cargando">Cargando comparativo…</p></div>
@@ -136,6 +144,7 @@ export default function Comparativo() {
         <label>Desde<select value={mDesde} onChange={(e) => cambiarDesde(e.target.value)}>{meses.map((m) => <option key={m} value={m}>{etiquetaMes(m)}</option>)}</select></label>
         <label>Hasta<select value={mHasta} onChange={(e) => cambiarHasta(e.target.value)}>{meses.map((m) => <option key={m} value={m}>{etiquetaMes(m)}</option>)}</select></label>
         <label>Tipo de solicitud<select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos</option>{tipos.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
+        <label>Categorización<select value={etapa} onChange={(e) => setEtapa(e.target.value)}><option value="">Todas</option>{etapas.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
       </div>
 
       <h2 className="seccion">Panorama</h2>

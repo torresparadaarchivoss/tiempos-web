@@ -78,6 +78,13 @@ export default function Parametros() {
     if (!error) cargar()
   }
 
+  async function quitarUsuario(usuario: string) {
+    if (!window.confirm(`¿Quitar a ${usuario} de la clasificación? Si sigue en los datos, aparecerá en "Sin clasificar".`)) return
+    const { error } = await sb.from('usuario_operativo').delete().eq('id_pais', pais.id_pais).eq('usuario', usuario)
+    avisar(error ? 'No se pudo quitar: ' + error.message : `Quitado: ${usuario}`, !error)
+    if (!error) cargar()
+  }
+
   function cambiar(usuario: string, campo: keyof Usuario, valor: string | boolean) {
     setUsuarios((lista) => lista.map((x) => (x.usuario === usuario ? { ...x, [campo]: valor } : x)))
   }
@@ -115,7 +122,10 @@ export default function Parametros() {
                   </select>
                 </td>
                 <td><input type="checkbox" checked={u.activo} onChange={(e) => cambiar(u.usuario, 'activo', e.target.checked)} /></td>
-                <td><button type="button" className="pestana" onClick={() => guardarUsuario(u)}>Guardar</button></td>
+                <td>
+                  <button type="button" className="pestana" onClick={() => guardarUsuario(u)}>Guardar</button>{' '}
+                  <button type="button" className="pestana" onClick={() => quitarUsuario(u.usuario)}>Quitar</button>
+                </td>
               </tr>
             ))}</tbody>
           </table>

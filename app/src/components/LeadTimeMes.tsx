@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { unificarTipo } from '../lib/tipos'
+import { leerTodas } from '../lib/paginar'
 import { mesDe } from '../lib/contexto'
 import { Grafico, PALETA } from './ui'
 
@@ -11,18 +12,20 @@ const MIN_N = 5
 const TIPOS = ['ASALARIADO', 'NO ASALARIADO', 'PYMES']
 const COLOR = { ASALARIADO: PALETA.verde, 'NO ASALARIADO': PALETA.naranja, PYMES: PALETA.cielo, Total: PALETA.navy }
 
-type Fila = { mes: string; tipo_solicitud: string; formalizadas: number; suma_hh_formalizado: number }
+type Fila = { mes: string; tipo_solicitud: string; etapa: string; formalizadas: number; suma_hh_formalizado: number }
 
-export default function LeadTimeMes({ idPais, sla, desde, hasta, tipo = '' }: {
-  idPais: number; sla: number; desde: string; hasta: string; tipo?: string
+export default function LeadTimeMes({ idPais, sla, desde, hasta, tipo = '', etapa = '' }: {
+  idPais: number; sla: number; desde: string; hasta: string; tipo?: string; etapa?: string
 }) {
   const [filas, setFilas] = useState<Fila[]>([])
   useEffect(() => {
     let vivo = true
-    sb.from('resumen_mensual')
-      .select('mes, tipo_solicitud, formalizadas, suma_hh_formalizado')
+    leerTodas<Fila>((a, b) => sb.from('resumen_mensual')
+      .select('mes, tipo_solicitud, etapa, formalizadas, suma_hh_formalizado')
       .eq('id_pais', idPais)
-      .then(({ data }) => { if (vivo && data) setFilas(data as Fila[]) })
+      .order('mes').order('tipo_solicitud').order('etapa').order('resultado_final')
+      .range(a, b),
+    ).then(({ data, error }) => { if (vivo && !error) setFilas(data) })
     return () => { vivo = false }
   }, [idPais])
 
@@ -35,7 +38,7 @@ export default function LeadTimeMes({ idPais, sla, desde, hasta, tipo = '' }: {
   const porMes = new Map<string, { n: number; s: number }>()
   for (const f of filas) {
     const t = unificarTipo(f.tipo_solicitud)
-    if (f.mes < mDesde || f.mes > mHasta || (tipo && t !== tipo)) continue
+    if (f.mes < mDesde || f.mes > mHasta || (tipo && t !== tipo) || (etapa && (f.etapa || 'SIN CATEGORIZAR') !== etapa)) continue
     const kT = `${f.mes}|${t}`
     const a = porMesTipo.get(kT) ?? { n: 0, s: 0 }
     a.n += f.formalizadas; a.s += Number(f.suma_hh_formalizado)
