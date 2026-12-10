@@ -1,25 +1,39 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { sb } from '../lib/supabase'
 import { Cabecera } from '../components/ui'
 
+// Parámetros: reglas (SLA y roles DAC), clasificación de usuarios (canal, rol, activo) y asuetos por país.
+// Toda la clasificación se hace en una tabla: se marcan varios usuarios, se aplica un rol, canal o estado
+// a la selección y se guarda todo junto. RLS solo permite cambios a los administradores del país.
 
-// Parámetros: usuarios (canal, rol, activo), reglas (SLA y roles DAC) y asuetos por país.
-// Los cambios se guardan en Supabase; RLS solo permite hacerlos a los administradores del país.
-const ROLES = ['', 'ANALISTA', 'DAC', 'JEFATURA DAC', 'JEFATURA', 'OTRO']
+// Roles que cuentan en Equipo y DAC. ANALISTA ya no se ofrece: no cuenta como analista DAC.
+const ROLES = ['DAC', 'JEFATURA DAC', 'JEFATURA', 'OTRO']
+const ROL_LEGADO = 'ANALISTA'
+
 type Usuario = { usuario: string; canal: string | null; rol: string | null; activo: boolean }
+type Fila = { usuario: string; canal: string; rol: string; activo: boolean; clasificado: boolean }
 type Asueto = { fecha: string; descripcion: string | null }
+type Filtro = 'todos' | 'sin' | 'cambios'
+
+const clave = (f: { usuario: string; canal: string; rol: string; activo: boolean }) => JSON.stringify([f.usuario, f.canal, f.rol, f.activo])
 
 export default function Parametros() {
   const { pais } = useOutletContext<{ pais: { id_pais: number; nombre: string } }>()
-  const [usuarios, setUsuarios] = useState<Usuario[]>([])
-  const [sinClasificar, setSinClasificar] = useState<string[]>([])
+  const [filas, setFilas] = useState<Fila[]>([])
+  const [original, setOriginal] = useState<Record<string, string>>({})
   const [sla, setSla] = useState('24')
   const [rolesDac, setRolesDac] = useState('DAC')
   const [asuetos, setAsuetos] = useState<Asueto[]>([])
   const [nuevoAsueto, setNuevoAsueto] = useState({ fecha: '', descripcion: '' })
+  const [seleccion, setSeleccion] = useState<Set<string>>(new Set())
+  const [buscar, setBuscar] = useState('')
+  const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [bulkRol, setBulkRol] = useState('DAC')
+  const [bulkCanal, setBulkCanal] = useState('')
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [cargando, setCargando] = useState(true)
+  const [guardando, setGuardando] = useState(false)
 
   async function cargar() {
     setCargando(true)
@@ -29,10 +43,18 @@ export default function Parametros() {
       sb.from('parametro_pais').select('clave, valor').eq('id_pais', pais.id_pais),
       sb.from('asueto').select('fecha, descripcion').eq('id_pais', pais.id_pais).order('fecha'),
     ])
-    const clasificados = new Set((u.data ?? []).map((x: Usuario) => x.usuario))
-    setUsuarios((u.data as Usuario[]) ?? [])
-    setSinClasificar([...new Set((real.data ?? []).map((x: { nombre: string }) => x.nombre))]
-      .filter((n) => n && !clasificados.has(n)).sort())
+    const clasificados: Fila[] = ((u.data as Usuario[]) ?? []).map((x) => ({
+      usuario: x.usuario, canal: x.canal ?? '', rol: x.rol ?? '', activo: x.activo, clasificado: true,
+    }))
+    const nombres = new Set(clasificados.map((x) => x.usuario))
+    const sinClasificar: Fila[] = [...new Set((real.data ?? []).map((x: { nombre: string }) => x.nombre))]
+      .filter((n) => n && !nombres.has(n))
+      .sort()
+      .map((n) => ({ usuario: n, canal: '', rol: '', activo: true, clasificado: false }))
+    const todas = [...clasificados, ...sinClasificar].sort((x, y) => x.usuario.localeCompare(y.usuario))
+    setFilas(todas)
+    setOriginal(Object.fromEntries(todas.map((f) => [f.usuario, clave(f)])))
+    setSeleccion(new Set())
     const par = Object.fromEntries((p.data ?? []).map((x: { clave: string; valor: string }) => [x.clave, x.valor]))
     setSla(par.SLA_HH ?? '24')
     setRolesDac(par.ROLES_DAC ?? 'DAC')
@@ -44,14 +66,65 @@ export default function Parametros() {
 
   function avisar(texto: string, ok: boolean) {
     setMensaje((ok ? '✔ ' : '✖ ') + texto)
-    setTimeout(() => setMensaje(null), 4000)
+    setTimeout(() => setMensaje(null), 5000)
   }
 
-  async function guardarUsuario(u: Usuario) {
-    const { error } = await sb.from('usuario_operativo').upsert({
-      id_pais: pais.id_pais, usuario: u.usuario, canal: u.canal || null, rol: u.rol || null, activo: u.activo,
+  const cambiado = (f: Fila) => original[f.usuario] !== clave(f)
+  const pendientes = useMemo(() => filas.filter(cambiado), [filas, original])
+  const sinClasificarN = filas.filter((f) => !f.clasificado || !f.rol).length
+
+  const visibles = useMemo(() => filas.filter((f) => {
+    if (filtro === 'sin' && f.rol) return false
+    if (filtro === 'cambios' && !cambiado(f)) return false
+    if (buscar && !f.usuario.toUpperCase().includes(buscar.toUpperCase())) return false
+    return true
+  }), [filas, original, filtro, buscar])
+
+  const todosVisiblesSel = visibles.length > 0 && visibles.every((f) => seleccion.has(f.usuario))
+
+  function cambiar(usuario: string, campo: 'canal' | 'rol' | 'activo', valor: string | boolean) {
+    setFilas((lista) => lista.map((x) => (x.usuario === usuario ? { ...x, [campo]: valor } : x)))
+  }
+
+  function alternarSel(usuario: string) {
+    setSeleccion((s) => {
+      const n = new Set(s)
+      if (n.has(usuario)) n.delete(usuario); else n.add(usuario)
+      return n
     })
-    avisar(error ? 'No se pudo guardar: ' + error.message : `Guardado: ${u.usuario}`, !error)
+  }
+
+  function seleccionarVisibles() {
+    setSeleccion((s) => {
+      const n = new Set(s)
+      if (todosVisiblesSel) visibles.forEach((f) => n.delete(f.usuario))
+      else visibles.forEach((f) => n.add(f.usuario))
+      return n
+    })
+  }
+
+  function aplicarASeleccion(campo: 'canal' | 'rol' | 'activo', valor: string | boolean) {
+    if (seleccion.size === 0) return avisar('Selecciona al menos un usuario', false)
+    setFilas((lista) => lista.map((x) => (seleccion.has(x.usuario) ? { ...x, [campo]: valor } : x)))
+  }
+
+  async function guardarTodo() {
+    if (pendientes.length === 0) return
+    setGuardando(true)
+    const { error } = await sb.from('usuario_operativo').upsert(pendientes.map((f) => ({
+      id_pais: pais.id_pais, usuario: f.usuario, canal: f.canal.trim() || null, rol: f.rol || null, activo: f.activo,
+    })))
+    setGuardando(false)
+    avisar(error ? 'No se pudieron guardar los cambios: ' + error.message : `Guardados ${pendientes.length} cambios`, !error)
+    if (!error) cargar()
+  }
+
+  async function quitarSeleccion() {
+    const quitables = [...seleccion].filter((u) => filas.find((f) => f.usuario === u)?.clasificado)
+    if (quitables.length === 0) return avisar('Ninguno de los seleccionados tiene clasificación que quitar', false)
+    if (!window.confirm(`¿Quitar la clasificación de ${quitables.length} usuario(s)? Los que sigan en los datos volverán a "Sin clasificar".`)) return
+    const { error } = await sb.from('usuario_operativo').delete().eq('id_pais', pais.id_pais).in('usuario', quitables)
+    avisar(error ? 'No se pudo quitar: ' + error.message : `Quitados ${quitables.length} usuario(s)`, !error)
     if (!error) cargar()
   }
 
@@ -60,7 +133,8 @@ export default function Parametros() {
       { id_pais: pais.id_pais, clave: 'SLA_HH', valor: sla },
       { id_pais: pais.id_pais, clave: 'ROLES_DAC', valor: rolesDac },
     ])
-    avisar(error ? 'No se pudieron guardar las reglas: ' + error.message : 'Reglas guardadas', !error); if (!error) setTimeout(() => window.location.reload(), 1200)
+    avisar(error ? 'No se pudieron guardar las reglas: ' + error.message : 'Reglas guardadas', !error)
+    if (!error) setTimeout(() => window.location.reload(), 1200)
   }
 
   async function agregarAsueto() {
@@ -78,18 +152,12 @@ export default function Parametros() {
     if (!error) cargar()
   }
 
-  async function quitarUsuario(usuario: string) {
-    if (!window.confirm(`¿Quitar a ${usuario} de la clasificación? Si sigue en los datos, aparecerá en "Sin clasificar".`)) return
-    const { error } = await sb.from('usuario_operativo').delete().eq('id_pais', pais.id_pais).eq('usuario', usuario)
-    avisar(error ? 'No se pudo quitar: ' + error.message : `Quitado: ${usuario}`, !error)
-    if (!error) cargar()
-  }
-
-  function cambiar(usuario: string, campo: keyof Usuario, valor: string | boolean) {
-    setUsuarios((lista) => lista.map((x) => (x.usuario === usuario ? { ...x, [campo]: valor } : x)))
-  }
-
   if (cargando) return <p className="cargando">Cargando parámetros de {pais.nombre}…</p>
+
+  const opcionesRol = (actual: string) => [
+    ...ROLES,
+    ...(actual === ROL_LEGADO ? [ROL_LEGADO] : []),
+  ]
 
   return (
     <div className="resumen">
@@ -107,43 +175,68 @@ export default function Parametros() {
       </div>
 
       <div className="tarjeta-seccion">
-        <h2>Usuarios clasificados</h2>
-        <p className="sub">Canal, rol y si está activo. Los inactivos no cuentan en Equipo y DAC.</p>
+        <h2>Clasificación de usuarios</h2>
+        <p className="sub">
+          Un solo lugar para todos los usuarios del país. Marca varios con la casilla, aplica rol, canal o estado a la selección
+          y guarda todo con «Guardar cambios». Los roles DAC cuentan en Equipo y DAC.
+          {sinClasificarN > 0 && <> <b>{sinClasificarN}</b> sin rol.</>}
+        </p>
+
+        <div className="filtros-resumen">
+          <label>Buscar<input type="text" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Nombre de usuario" /></label>
+          <label>Mostrar
+            <select value={filtro} onChange={(e) => setFiltro(e.target.value as Filtro)}>
+              <option value="todos">Todos</option>
+              <option value="sin">Sin rol</option>
+              <option value="cambios">Con cambios sin guardar</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="filtros-resumen">
+          <span className="sub">{seleccion.size} seleccionados</span>
+          <label>Rol<select value={bulkRol} onChange={(e) => setBulkRol(e.target.value)}>{ROLES.map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
+          <button type="button" className="pestana" onClick={() => aplicarASeleccion('rol', bulkRol)}>Aplicar rol a seleccionados</button>
+          <button type="button" className="pestana" onClick={() => aplicarASeleccion('rol', '')}>Quitar rol a seleccionados</button>
+          <label>Canal<input type="text" value={bulkCanal} onChange={(e) => setBulkCanal(e.target.value)} /></label>
+          <button type="button" className="pestana" onClick={() => aplicarASeleccion('canal', bulkCanal.trim())}>Aplicar canal</button>
+          <button type="button" className="pestana" onClick={() => aplicarASeleccion('activo', true)}>Marcar activos</button>
+          <button type="button" className="pestana" onClick={() => aplicarASeleccion('activo', false)}>Marcar inactivos</button>
+          <button type="button" className="pestana" onClick={quitarSeleccion}>Quitar clasificación de seleccionados</button>
+        </div>
+
         <div className="tabla-scroll">
           <table>
-            <thead><tr><th>Usuario</th><th>Canal</th><th>Rol</th><th>Activo</th><th></th></tr></thead>
-            <tbody>{usuarios.map((u) => (
-              <tr key={u.usuario}>
-                <td>{u.usuario}</td>
-                <td><input type="text" value={u.canal ?? ''} onChange={(e) => cambiar(u.usuario, 'canal', e.target.value)} /></td>
+            <thead>
+              <tr>
+                <th><input type="checkbox" checked={todosVisiblesSel} onChange={seleccionarVisibles} aria-label="Seleccionar visibles" /></th>
+                <th>Usuario</th><th>Estado</th><th>Canal</th><th>Rol</th><th>Activo</th>
+              </tr>
+            </thead>
+            <tbody>{visibles.map((f) => (
+              <tr key={f.usuario} className={cambiado(f) ? 'fila-cambiada' : undefined}>
+                <td><input type="checkbox" checked={seleccion.has(f.usuario)} onChange={() => alternarSel(f.usuario)} /></td>
+                <td>{f.usuario}</td>
+                <td>{f.rol ? 'Clasificado' : <b>Sin rol</b>}</td>
+                <td><input type="text" value={f.canal} onChange={(e) => cambiar(f.usuario, 'canal', e.target.value)} /></td>
                 <td>
-                  <select value={u.rol ?? ''} onChange={(e) => cambiar(u.usuario, 'rol', e.target.value)}>
-                    {ROLES.map((r) => <option key={r} value={r}>{r || 'Sin rol'}</option>)}
+                  <select value={f.rol} onChange={(e) => cambiar(f.usuario, 'rol', e.target.value)}>
+                    <option value="">Sin rol</option>
+                    {opcionesRol(f.rol).map((r) => <option key={r} value={r}>{r === ROL_LEGADO ? 'ANALISTA (no cuenta en DAC)' : r}</option>)}
                   </select>
                 </td>
-                <td><input type="checkbox" checked={u.activo} onChange={(e) => cambiar(u.usuario, 'activo', e.target.checked)} /></td>
-                <td>
-                  <button type="button" className="pestana" onClick={() => guardarUsuario(u)}>Guardar</button>{' '}
-                  <button type="button" className="pestana" onClick={() => quitarUsuario(u.usuario)}>Quitar</button>
-                </td>
+                <td><input type="checkbox" checked={f.activo} onChange={(e) => cambiar(f.usuario, 'activo', e.target.checked)} /></td>
               </tr>
             ))}</tbody>
           </table>
         </div>
-      </div>
 
-      <div className="tarjeta-seccion">
-        <h2>Sin clasificar</h2>
-        <p className="sub">{sinClasificar.length} usuarios aparecen en los datos y no están en la tabla. Asígnales canal y rol.</p>
-        {sinClasificar.length === 0 ? <p className="sub">Todos los usuarios están clasificados.</p> : (
-          <div className="grupo-roles">
-            {sinClasificar.map((n) => (
-              <button key={n} type="button" className="pestana" onClick={() => guardarUsuario({ usuario: n, canal: '', rol: 'ANALISTA', activo: true })}>
-                + {n}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="filtros-resumen">
+          <button type="button" className="pestana activa" disabled={pendientes.length === 0 || guardando} onClick={guardarTodo}>
+            {guardando ? 'Guardando…' : `Guardar cambios (${pendientes.length})`}
+          </button>
+          <button type="button" className="pestana" disabled={pendientes.length === 0} onClick={cargar}>Descartar cambios</button>
+        </div>
       </div>
 
       <div className="tarjeta-seccion">
