@@ -98,7 +98,9 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
   if (!dato) return <p className="cargando">Calculando equipo DAC…</p>
 
   const r = dato.resultados
-  const horas = Array.from({ length: 24 }, (_, h) => dato.flujo_hora.find((x) => x.hora === h)?.n ?? 0)
+  // Horas hábiles del modelo (L-V 8:00–17:00). Días: hasta el último día del periodo o el último con datos
+  const HORAS_HABILES = Array.from({ length: 10 }, (_, i) => 8 + i)
+  const diasMes = Math.max(1, new Date(hasta + 'T00:00:00').getDate(), ...dato.flujo_dia_hora.map((x) => x.dia))
   // Resumen gerencial: promedios de los analistas DAC (no del equipo completo)
   const analistasDac = dato.persona_lt.filter((p) => p.rol === 'DAC' && p.promedio_hh_sin_pend != null)
   const promSinPend = analistasDac.length ? analistasDac.reduce((a, p) => a + (p.promedio_hh_sin_pend ?? 0), 0) / analistasDac.length : null
@@ -126,7 +128,8 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
         {!tiempos || tiempos.cabeceras.length === 0 ? (
           <p className="sub">Sin solicitudes con tiempo en el periodo.</p>
         ) : (() => {
-          const mx = Math.max(1, ...tiempos.filas.flatMap((f) => [...f.valores, f.mas]))
+          const reales = tiempos.filas.flatMap((f) => [...f.valores.map((v, i) => v - (i > 0 ? f.valores[i - 1] : 0)), f.mas])
+          const mx = Math.max(1, ...reales)
           return (
             <div className="tabla-scroll">
               <table>
@@ -140,7 +143,11 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
                 <tbody>{tiempos.filas.map((f) => (
                   <tr key={f.usuario}>
                     <td>{f.usuario}</td><td>{f.total}</td>
-                    {f.valores.map((v, i) => <td key={i} style={celda(v, mx)}>{v}</td>)}
+                    {f.valores.map((v, i) => {
+                      // La base devuelve acumulados (≤ encabezado): cada celda muestra solo su intervalo
+                      const real = v - (i > 0 ? f.valores[i - 1] : 0)
+                      return <td key={i} style={celda(real, mx)}>{real}</td>
+                    })}
                     <td style={celda(f.mas, mx)}>{f.mas}</td>
                   </tr>
                 ))}</tbody>
@@ -191,8 +198,8 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
             <h2>Solicitudes ingresadas al DAC por día del mes y hora</h2>
             <p className="sub">Cada celda cuenta las solicitudes que entraron al DAC ese día del mes a esa hora</p>
             <Grafico height={420} data={[{
-              type: 'heatmap', x: Array.from({ length: 31 }, (_, i) => i + 1), y: horas.map((_, h) => `${h}:00`),
-              z: Array.from({ length: 24 }, (_, h) => Array.from({ length: 31 }, (_, d) => dato.flujo_dia_hora.find((x) => x.dia === d + 1 && x.hora === h)?.n ?? 0)),
+              type: 'heatmap', x: Array.from({ length: diasMes }, (_, i) => i + 1), y: HORAS_HABILES.map((h) => `${h}:00`),
+              z: HORAS_HABILES.map((h) => Array.from({ length: diasMes }, (_, d) => dato.flujo_dia_hora.find((x) => x.dia === d + 1 && x.hora === h)?.n ?? 0)),
               zmin: 0, colorscale: [[0, '#F2F4F7'], [0.5, PALETA.verde], [1, PALETA.navy]], hovertemplate: 'día %{x}, %{y}: %{z} solicitudes<extra></extra>',
               colorbar: { title: { text: 'Solicitudes', side: 'right' }, thickness: 12, len: 0.9, outlinewidth: 0, tickfont: { size: 11 } },
             }]}
