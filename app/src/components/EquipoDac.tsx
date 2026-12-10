@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { sb } from '../lib/supabase'
 import { Kpi, Grafico, PALETA } from '../components/ui'
 import { tiposConsulta, etapaConsulta } from '../lib/tipos'
@@ -36,6 +36,21 @@ const hh = (v: number | null | undefined, decimales = 1) => {
   return `${v.toFixed(decimales)} HH`
 }
 
+// Formato condicional con la paleta del mapa de calor: 0 = fondo claro, medio = verde, máximo = navy
+const mezclar = (a: string, b: string, t: number) => {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16))
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16))
+  return '#' + pa.map((x, i) => Math.round(x + (pb[i] - x) * t).toString(16).padStart(2, '0')).join('')
+}
+const colorCelda = (v: number, max: number) => {
+  const t = max > 0 ? Math.min(1, Math.max(0, v / max)) : 0
+  return t < 0.5 ? mezclar('#F2F4F7', PALETA.verde, t * 2) : mezclar(PALETA.verde, PALETA.navy, (t - 0.5) * 2)
+}
+const celda = (v: number, max: number): CSSProperties => {
+  const fondo = colorCelda(v, max)
+  return { background: fondo, color: max > 0 && v / max > 0.6 ? '#fff' : undefined }
+}
+
 // parte: qué subpágina muestra (cada pestaña de Equipo y DAC renderiza una parte)
 // Roles asociados al DAC (sin contar analistas, que son el rol DAC). Comercial y SIN CLASIFICAR no entran.
 const ASOCIADOS = ['DAC', 'JEFATURA DAC', 'OTRO']
@@ -47,7 +62,6 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
   const [mes, setMes] = useState<Mes | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tiempos, setTiempos] = useState<Distribucion | null>(null)
-  const [vista, setVista] = useState<'tiempos' | 'mapa'>('tiempos')
 
   useEffect(() => {
     let vivo = true
@@ -106,6 +120,36 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
         <Kpi label="Lead time" value={dato.lead_time.promedio_creacion_dias?.toFixed(1) ?? '—'} foot="días, creación a resolución" tono="navy" />
       </div>
 
+      <div className="tarjeta-seccion">
+        <h2>Solicitudes por analista según su tiempo</h2>
+        <p className="sub">Cada celda cuenta las solicitudes del analista que tardaron igual o menos que el encabezado (minutos hábiles). Mismo cálculo que el tiempo óptimo.</p>
+        {!tiempos || tiempos.cabeceras.length === 0 ? (
+          <p className="sub">Sin solicitudes con tiempo en el periodo.</p>
+        ) : (() => {
+          const mx = Math.max(1, ...tiempos.filas.flatMap((f) => [...f.valores, f.mas]))
+          return (
+            <div className="tabla-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Analista</th><th>Solicitudes</th>
+                    {tiempos.cabeceras.map((c) => <th key={c}>-{c}</th>)}
+                    <th>+40</th>
+                  </tr>
+                </thead>
+                <tbody>{tiempos.filas.map((f) => (
+                  <tr key={f.usuario}>
+                    <td>{f.usuario}</td><td>{f.total}</td>
+                    {f.valores.map((v, i) => <td key={i} style={celda(v, mx)}>{v}</td>)}
+                    <td style={celda(f.mas, mx)}>{f.mas}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )
+        })()}
+      </div>
+
       <div className="grid-dos">
       <div className="tarjeta-seccion">
         <h2>Lead time por analista y jefatura</h2>
@@ -113,9 +157,16 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
         <div className="tabla-scroll">
           <table>
             <thead><tr><th>Usuario</th><th>Rol</th><th>Estadías</th><th>Solicitudes</th><th>Promedio HH por estadía</th><th>Horas hábiles</th></tr></thead>
-            <tbody>{dato.persona_lt.map((p) => (
-              <tr key={p.usuario + p.rol}><td>{p.usuario}</td><td>{p.rol}</td><td>{nf(p.estadias)}</td><td>{nf(p.solicitudes)}</td><td>{hh(p.promedio_hh)}</td><td>{hh(p.horas, 0)}</td></tr>
-            ))}</tbody>
+            <tbody>{(() => {
+              const mxSol = Math.max(1, ...dato.persona_lt.map((p) => p.solicitudes))
+              const mxHoras = Math.max(1, ...dato.persona_lt.map((p) => p.horas))
+              return dato.persona_lt.map((p) => (
+                <tr key={p.usuario + p.rol}><td>{p.usuario}</td><td>{p.rol}</td><td>{nf(p.estadias)}</td>
+                  <td style={celda(p.solicitudes, mxSol)}>{nf(p.solicitudes)}</td>
+                  <td>{hh(p.promedio_hh)}</td>
+                  <td style={celda(p.horas, mxHoras)}>{hh(p.horas, 0)}</td></tr>
+              ))
+            })()}</tbody>
           </table>
         </div>
       </div>
@@ -127,8 +178,9 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
           <thead><tr><th>Grupo</th><th>Solicitudes</th><th>%</th></tr></thead>
           <tbody>{(() => {
             const total = dato.pendientes.reduce((a, g) => a + g.n, 0)
+            const mx = Math.max(1, ...dato.pendientes.map((g) => g.n))
             return dato.pendientes.map((g) => (
-              <tr key={g.grupo}><td>{g.grupo}</td><td>{nf(g.n)}</td><td>{pct(g.n, total)}</td></tr>
+              <tr key={g.grupo}><td>{g.grupo}</td><td style={celda(g.n, mx)}>{nf(g.n)}</td><td style={celda(g.n, total)}>{pct(g.n, total)}</td></tr>
             ))
           })()}</tbody>
         </table>
@@ -136,50 +188,15 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
       </div>
 
       <div className="tarjeta-seccion">
-        <div className="grupo-roles">
-          <button type="button" className={vista === 'tiempos' ? 'pestana activa' : 'pestana'} onClick={() => setVista('tiempos')}>Tiempos por analista</button>
-          <button type="button" className={vista === 'mapa' ? 'pestana activa' : 'pestana'} onClick={() => setVista('mapa')}>Solicitudes ingresadas</button>
-        </div>
-        {vista === 'tiempos' ? (
-          <>
-            <h2>Solicitudes por analista según su tiempo</h2>
-            <p className="sub">Cada celda cuenta las solicitudes del analista que tardaron igual o menos que el encabezado (minutos hábiles). Mismo cálculo que el tiempo óptimo.</p>
-            {!tiempos || tiempos.cabeceras.length === 0 ? (
-              <p className="sub">Sin solicitudes con tiempo en el periodo.</p>
-            ) : (
-              <div className="tabla-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Analista</th><th>Solicitudes</th>
-                      {tiempos.cabeceras.map((c) => <th key={c}>-{c}</th>)}
-                      <th>+40</th>
-                    </tr>
-                  </thead>
-                  <tbody>{tiempos.filas.map((f) => (
-                    <tr key={f.usuario}>
-                      <td>{f.usuario}</td><td>{f.total}</td>
-                      {f.valores.map((v, i) => <td key={i}>{v}</td>)}
-                      <td>{f.mas}</td>
-                    </tr>
-                  ))}</tbody>
-                </table>
-              </div>
-            )}
-          </>
-        ) : vista === 'mapa' ? (
-          <>
             <h2>Solicitudes ingresadas al DAC por día del mes y hora</h2>
             <p className="sub">Cada celda cuenta las solicitudes que entraron al DAC ese día del mes a esa hora</p>
-            <Grafico height={560} data={[{
+            <Grafico height={420} data={[{
               type: 'heatmap', x: Array.from({ length: 31 }, (_, i) => i + 1), y: horas.map((_, h) => `${h}:00`),
               z: Array.from({ length: 24 }, (_, h) => Array.from({ length: 31 }, (_, d) => dato.flujo_dia_hora.find((x) => x.dia === d + 1 && x.hora === h)?.n ?? 0)),
               zmin: 0, colorscale: [[0, '#F2F4F7'], [0.5, PALETA.verde], [1, PALETA.navy]], hovertemplate: 'día %{x}, %{y}: %{z} solicitudes<extra></extra>',
               colorbar: { title: { text: 'Solicitudes', side: 'right' }, thickness: 12, len: 0.9, outlinewidth: 0, tickfont: { size: 11 } },
             }]}
-              layout={{ showlegend: false, margin: { t: 10, r: 10, b: 50, l: 60 }, xaxis: { title: { text: 'Día del mes' }, dtick: 2, tickfont: { size: 11 } }, yaxis: { title: { text: 'Hora' }, autorange: 'reversed', tickfont: { size: 10 }, automargin: true } }} />
-          </>
-        ) : null}
+              layout={{ showlegend: false, margin: { t: 10, r: 10, b: 50, l: 60 }, xaxis: { title: { text: 'Día del mes' }, dtick: 1, tickfont: { size: 11 }, automargin: true }, yaxis: { title: { text: 'Hora' }, autorange: 'reversed', dtick: 2, tickfont: { size: 10 }, automargin: true } }} />
       </div>
 
       </>}
