@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { useContexto } from '../lib/contexto'
-import { listaTipos, tiposConsulta, etiquetaResultado } from '../lib/tipos'
+import { listaTipos, tiposConsulta, etiquetaResultado, listaEtapas, etapaConsulta } from '../lib/tipos'
+import { leerTodas } from '../lib/paginar'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
 import LeadTimeMes from '../components/LeadTimeMes'
 
@@ -61,12 +62,14 @@ export default function Hallazgos() {
   const { pais, sla, resultado, periodo, setPeriodo } = useContexto()
   const { desde, hasta } = periodo
   const [tipo, setTipo] = useState('')
+  const [etapa, setEtapa] = useState('')
   const [canal, setCanal] = useState('')
   const [dimension, setDimension] = useState<'sucursal' | 'usuario'>('sucursal')
   const [dato, setDato] = useState<Dato | null>(null)
   const [dist, setDist] = useState<Distribucion | null>(null)
   const [pend, setPend] = useState<Pendientes | null>(null)
   const [tipos, setTipos] = useState<string[]>([])
+  const [etapas, setEtapas] = useState<string[]>([])
   const [canales, setCanales] = useState<string[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -76,6 +79,9 @@ export default function Hallazgos() {
     sb.from('resumen_mensual').select('tipo_solicitud').eq('id_pais', pais.id_pais).then(({ data }) => {
       if (vivo && data) setTipos(listaTipos(data.map((r: { tipo_solicitud: string }) => r.tipo_solicitud)))
     })
+    leerTodas<{ etapa: string }>((a, b) => sb.from('resumen_mensual').select('etapa').eq('id_pais', pais.id_pais)
+      .order('mes').order('tipo_solicitud').order('etapa').order('resultado_final').range(a, b),
+    ).then(({ data }) => { if (vivo) setEtapas(listaEtapas(data.map((r) => r.etapa))) })
     sb.from('usuario_operativo').select('canal').eq('id_pais', pais.id_pais).then(({ data }) => {
       if (vivo && data) setCanales([...new Set(data.map((r: { canal: string | null }) => r.canal || 'SIN CANAL'))].sort())
     })
@@ -88,7 +94,7 @@ export default function Hallazgos() {
     setError(null)
     const base = {
       p_pais: pais.id_pais, p_desde: desde, p_hasta: hasta,
-      p_tipos: tiposConsulta(tipo), p_canales: canal ? [canal] : null,
+      p_tipos: tiposConsulta(tipo), p_etapas: etapaConsulta(etapa), p_canales: canal ? [canal] : null,
     }
     const args = { ...base, p_resultados: resultado === 'TODOS' ? null : ['EXITOSA'] }
     Promise.all([
@@ -104,7 +110,7 @@ export default function Hallazgos() {
       setCargando(false)
     })
     return () => { vivo = false }
-  }, [pais.id_pais, desde, hasta, tipo, canal, resultado, dimension, sla])
+  }, [pais.id_pais, desde, hasta, tipo, etapa, canal, resultado, dimension, sla])
 
   if (error) return <p className="error">{error}</p>
 
@@ -135,6 +141,7 @@ export default function Hallazgos() {
         <label>Desde<input type="date" lang="es-CR" value={desde} onChange={(e) => e.target.value && setPeriodo({ desde: e.target.value, hasta })} /></label>
         <label>Hasta<input type="date" lang="es-CR" value={hasta} onChange={(e) => e.target.value && setPeriodo({ desde, hasta: e.target.value })} /></label>
         <label>Tipo de solicitud<select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos</option>{tipos.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
+        <label>Categorización<select value={etapa} onChange={(e) => setEtapa(e.target.value)}><option value="">Todas</option>{etapas.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>Canal<select value={canal} onChange={(e) => setCanal(e.target.value)}><option value="">Todos</option>{canales.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
       </div>
 
@@ -271,7 +278,7 @@ export default function Hallazgos() {
             ) : <p className="sub">Sin grupos con suficientes formalizadas.</p>}
           </div>
 
-          <LeadTimeMes idPais={pais.id_pais} sla={sla} desde={desde} hasta={hasta} tipo={tipo} />
+          <LeadTimeMes idPais={pais.id_pais} sla={sla} desde={desde} hasta={hasta} tipo={tipo} etapa={etapa} />
 
           <div className="preguntas">
             <h2>Preguntas y respuestas</h2>

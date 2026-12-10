@@ -10,3 +10,8 @@ export const etiquetaResultado = (r: string) => (r === 'SOLO_UN_ESTADO' ? 'ABAND
 // Tipos a enviar a las funciones de la base: NO ASALARIADO incluye PERSONAL por si quedan datos sin unificar
 export const tiposConsulta = (tipo: string): string[] | null =>
   !tipo ? null : tipo === 'NO ASALARIADO' ? ['NO ASALARIADO', 'PERSONAL'] : [tipo]
+
+// Categorización de la bitácora (filtro junto al tipo). Lo vacío o sin categorizar se muestra como SIN CATEGORIZAR
+export const ETAPA_SIN_CATEGORIZAR = 'SIN CATEGORIZAR'
+export const listaEtapas = (etapas: string[]) => [...new Set(etapas.map((e) => e || ETAPA_SIN_CATEGORIZAR))].sort()
+export const etapaConsulta = (etapa: string): string[] | null => (etapa ? [etapa] : null)

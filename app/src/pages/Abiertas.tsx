@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { sb } from '../lib/supabase'
 import { useContexto } from '../lib/contexto'
-import { listaTipos, tiposConsulta, unificarTipo, etiquetaResultado } from '../lib/tipos'
+import { listaTipos, tiposConsulta, unificarTipo, etiquetaResultado, listaEtapas, etapaConsulta } from '../lib/tipos'
+import { leerTodas } from '../lib/paginar'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
 
 // Abiertas y posibles errores. Cálculos en la base (funciones abiertas y abiertas_graficos).
@@ -29,6 +30,7 @@ export default function Abiertas() {
   const navigate = useNavigate()
   const [todo, setTodo] = useState(false)
   const [tipo, setTipo] = useState('')
+  const [etapa, setEtapa] = useState('')
   const [canal, setCanal] = useState('')
   const [soloErrores, setSoloErrores] = useState(false)
   const [buscar, setBuscar] = useState('')
@@ -36,6 +38,7 @@ export default function Abiertas() {
   const [dato, setDato] = useState<Dato | null>(null)
   const [graf, setGraf] = useState<Graficos | null>(null)
   const [tipos, setTipos] = useState<string[]>([])
+  const [etapas, setEtapas] = useState<string[]>([])
   const [canales, setCanales] = useState<string[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -45,6 +48,9 @@ export default function Abiertas() {
     sb.from('resumen_mensual').select('tipo_solicitud').eq('id_pais', pais.id_pais).then(({ data }) => {
       if (vivo && data) setTipos(listaTipos(data.map((r: { tipo_solicitud: string }) => r.tipo_solicitud)))
     })
+    leerTodas<{ etapa: string }>((a, b) => sb.from('resumen_mensual').select('etapa').eq('id_pais', pais.id_pais)
+      .order('mes').order('tipo_solicitud').order('etapa').order('resultado_final').range(a, b),
+    ).then(({ data }) => { if (vivo) setEtapas(listaEtapas(data.map((r) => r.etapa))) })
     sb.from('usuario_operativo').select('canal').eq('id_pais', pais.id_pais).then(({ data }) => {
       if (vivo && data) setCanales([...new Set(data.map((r: { canal: string | null }) => r.canal || 'SIN CANAL'))].sort())
     })
@@ -55,7 +61,7 @@ export default function Abiertas() {
     let vivo = true
     setCargando(true)
     setError(null)
-    const args = { p_pais: pais.id_pais, p_desde: desde, p_hasta: hasta, p_tipos: tiposConsulta(tipo), p_canales: canal ? [canal] : null, p_todo: todo }
+    const args = { p_pais: pais.id_pais, p_desde: desde, p_hasta: hasta, p_tipos: tiposConsulta(tipo), p_etapas: etapaConsulta(etapa), p_canales: canal ? [canal] : null, p_todo: todo }
     Promise.all([
       sb.rpc('abiertas', { ...args, p_sla: sla }),
       sb.rpc('abiertas_graficos', args),
@@ -67,7 +73,7 @@ export default function Abiertas() {
       setCargando(false)
     })
     return () => { vivo = false }
-  }, [pais.id_pais, desde, hasta, todo, tipo, canal, sla])
+  }, [pais.id_pais, desde, hasta, todo, tipo, etapa, canal, sla])
 
   if (error) return <p className="error">{error}</p>
 
@@ -99,6 +105,7 @@ export default function Abiertas() {
         <label>Hasta<input type="date" lang="es-CR" value={hasta} disabled={todo} onChange={(e) => e.target.value && setPeriodo({ desde, hasta: e.target.value })} /></label>
         <label className="casilla"><input type="checkbox" checked={todo} onChange={(e) => setTodo(e.target.checked)} /> Todo el periodo cargado</label>
         <label>Tipo de solicitud<select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos</option>{tipos.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
+        <label>Categorización<select value={etapa} onChange={(e) => setEtapa(e.target.value)}><option value="">Todas</option>{etapas.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>Canal<select value={canal} onChange={(e) => setCanal(e.target.value)}><option value="">Todos</option>{canales.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
       </div>
 
