@@ -132,7 +132,7 @@ export default function Equipo() {
 
       {cargando && !dato && <p className="cargando">Calculando Equipo y DAC de {pais.nombre}…</p>}
 
-      <div className="grupo-roles" role="tablist" aria-label="Subpáginas de Equipo y DAC">
+      <div className="grupo-roles" role="tablist" aria-label="Subpáginas de Equipo y DAC" style={{ justifyContent: 'flex-end' }}>
         <span className="etiqueta-roles">Ver</span>
         {([['dac', 'Gestión DAC'], ['prod', 'Productividad'], ['resp', 'Respuesta mismo día'], ['mes', 'Mensual']] as const).map(([k, t]) => (
           <button key={k} type="button" role="tab" aria-selected={pestana === k} className={pestana === k ? 'pestana activa' : 'pestana'} onClick={() => setPestana(k)}>{t}</button>
