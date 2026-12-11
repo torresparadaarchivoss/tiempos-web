@@ -22,11 +22,14 @@ Una persona puede ser las dos cosas, pero no es obligatorio. Un analista del DWH
 |---|---|---|---|
 | **Super admin** | `true` | Opcional | Ve todos los países, administra perfiles y accesos de todos |
 | **Admin de país** | `false` | `es_admin_pais = true` en ese país | Ve ese país, cambia Parámetros de ese país (asuetos, reglas, clasificación de usuarios operativos) |
-| **Lector (visualizador)** | `false` | `es_admin_pais = false` en ese país | Ve las páginas de ese país, sin cambiar Parámetros |
+| **Lector de un país** | `false` | `es_admin_pais = false` en **un solo** país | Ve las páginas de ese país, sin cambiar Parámetros |
+| **Lector de todos los países** | `false` | `es_admin_pais = false` en **los cuatro** países | Ve las páginas de todos los países, sin cambiar Parámetros |
 | **Sin acceso** | `false` | Sin filas | Ve el mensaje "Tu cuenta todavía no tiene acceso a ningún país" |
 | **Inactivo** | `activo = false` | Cualquiera | No puede entrar ni ver datos, aunque tenga accesos |
 
-Una persona puede tener varios países. Puede ser admin en uno y lector en otro.
+**Diferencia clave**: "lector de todos los países" y "super admin" no son lo mismo. El lector de todos los países solo ve datos de los cuatro países, sin cambiar nada. El super admin, además, administra perfiles y accesos de todos.
+
+Una persona puede tener varios países. Puede ser admin en uno y lector en otro. Por ejemplo: admin de El Salvador y lectora de Nicaragua.
 
 Solo el **super admin** puede crear perfiles y dar o quitar accesos. Los admins de país solo administran la clasificación y los parámetros de su país. Esto lo controlan las políticas de seguridad (RLS) de la base.
 
@@ -107,6 +110,31 @@ from auth.users u
 where u.email = 'correo@ejemplo.com'
 on conflict (user_id, id_pais) do nothing;
 ```
+
+### 4.3b Dar lectura de TODOS los países (lector de todos los países)
+
+Da acceso como lector a los cuatro países de una vez. No cambia Parámetros en ninguno.
+
+```sql
+insert into public.acceso_pais (user_id, id_pais, es_admin_pais)
+select u.id, p.id_pais, false
+from auth.users u
+cross join public.pais p
+where u.email = 'correo@ejemplo.com'
+on conflict (user_id, id_pais) do nothing;
+```
+
+Si después se agrega un país nuevo, hay que volver a correr este script para esa persona.
+
+### 4.3c Quitar la lectura de todos los países
+
+```sql
+delete from public.acceso_pais pa
+using auth.users u
+where u.id = pa.user_id and u.email = 'correo@ejemplo.com';
+```
+
+Esto quita todos sus países. Si solo debe perder algunos, usa 4.6 para cada país.
 
 ### 4.4 Dar acceso como admin de un país
 
