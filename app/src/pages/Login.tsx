@@ -4,6 +4,7 @@ import { sb } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 
 const logo = `${import.meta.env.BASE_URL}brand/logo_oscuro.png`
+const mascota = `${import.meta.env.BASE_URL}brand/prestamito_saludando.png`
 
 function IconoOjo({ abierto }: { abierto: boolean }) {
   return (
@@ -36,7 +37,9 @@ export default function Login() {
 
   return (
     <div className="login">
-      <form className="tarjeta" onSubmit={entrar}>
+      <div className="login-contenido">
+        <img className="login-mascota" src={mascota} alt="Prestamito saludando" />
+        <form className="tarjeta" onSubmit={entrar}>
         <img className="logo" src={logo} alt="Instacredit" />
         <h1>Tiempos de formalización</h1>
         <p className="sub">Ingresá con tu cuenta corporativa.</p>
@@ -70,7 +73,8 @@ export default function Login() {
           {enviando ? 'Ingresando…' : 'Ingresar'}
         </button>
         <p className="slogan">¡Apoyándote siempre!</p>
-      </form>
+        </form>
+      </div>
     </div>
   )
 }
