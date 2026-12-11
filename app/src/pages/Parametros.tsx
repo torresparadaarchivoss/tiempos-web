@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { sb } from '../lib/supabase'
+import { useAuth } from '../lib/auth'
 import { Cabecera } from '../components/ui'
 
 // Parámetros: reglas (SLA y roles DAC), clasificación de usuarios (canal, rol, activo) y asuetos por país.
@@ -28,6 +29,9 @@ const clave = (f: { usuario: string; canal: string; rol: string; activo: boolean
 
 export default function Parametros() {
   const { pais } = useOutletContext<{ pais: { id_pais: number; nombre: string } }>()
+  const { perfil, adminPaises } = useAuth()
+  // Solo se muestran usuarios y reglas del país que administra (o de todos, si es super admin)
+  const puedeAdministrar = !!perfil?.es_admin || adminPaises.includes(pais.id_pais)
   const [filas, setFilas] = useState<Fila[]>([])
   const [original, setOriginal] = useState<Record<string, string>>({})
   const [sla, setSla] = useState('24')
@@ -72,7 +76,7 @@ export default function Parametros() {
     setCargando(false)
   }
 
-  useEffect(() => { cargar() }, [pais.id_pais])
+  useEffect(() => { if (puedeAdministrar) cargar() }, [pais.id_pais, puedeAdministrar])
 
   function avisar(texto: string, ok: boolean) {
     setMensaje((ok ? '✔ ' : '✖ ') + texto)
@@ -162,6 +166,9 @@ export default function Parametros() {
     if (!error) cargar()
   }
 
+  if (!puedeAdministrar) {
+    return <p className="cargando">No administras {pais.nombre}. Elige en el selector de País uno donde seas administrador.</p>
+  }
   if (cargando) return <p className="cargando">Cargando parámetros de {pais.nombre}…</p>
 
   const opcionesRol = (actual: string) => [
