@@ -9,6 +9,8 @@ type Estado = {
   session: Session | null
   perfil: Perfil | null
   paises: Pais[]
+  // Países donde el usuario es administrador de país (es_admin_pais)
+  adminPaises: number[]
   cargando: boolean
   salir: () => Promise<void>
   recargar: () => Promise<void>
@@ -20,6 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [perfil, setPerfil] = useState<Perfil | null>(null)
   const [paises, setPaises] = useState<Pais[]>([])
+  const [adminPaises, setAdminPaises] = useState<number[]>([])
   const [cargando, setCargando] = useState(true)
 
   // Carga perfil y países permitidos. RLS ya filtra: solo llegan los países del usuario.
@@ -27,15 +30,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!s) {
       setPerfil(null)
       setPaises([])
+      setAdminPaises([])
       setCargando(false)
       return
     }
-    const [{ data: p }, { data: pa }] = await Promise.all([
+    const [{ data: p }, { data: pa }, { data: ap }] = await Promise.all([
       sb.from('perfil').select('user_id, nombre, es_admin, activo, debe_cambiar_clave').eq('user_id', s.user.id).maybeSingle(),
       sb.from('pais').select('id_pais, codigo, nombre').order('id_pais'),
+      sb.from('acceso_pais').select('id_pais').eq('user_id', s.user.id).eq('es_admin_pais', true),
     ])
     setPerfil((p as Perfil) ?? null)
     setPaises((pa as Pais[]) ?? [])
+    setAdminPaises(((ap as { id_pais: number }[]) ?? []).map((x) => x.id_pais))
     setCargando(false)
   }
 
@@ -61,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthCtx.Provider value={{ session, perfil, paises, cargando, salir, recargar }}>
+    <AuthCtx.Provider value={{ session, perfil, paises, adminPaises, cargando, salir, recargar }}>
       {children}
     </AuthCtx.Provider>
   )
