@@ -23,7 +23,7 @@ const SECCIONES = [
   { to: '/resumen', titulo: 'Resumen', listo: true },
   { to: '/hallazgos', titulo: 'Hallazgos', listo: true },
   { to: '/cuellos', titulo: 'Cuellos y reprocesos', listo: true },
-  { to: '/abiertas', titulo: 'Abiertas y posibles errores', listo: true },
+  { to: '/abiertas', titulo: 'Abiertas/En proceso', listo: true },
   { to: '/equipo', titulo: 'Equipo y DAC', listo: true },
   { to: '/consulta', titulo: 'Consulta por solicitud', listo: true },
   { to: '/parametros', titulo: 'Parámetros', listo: true },

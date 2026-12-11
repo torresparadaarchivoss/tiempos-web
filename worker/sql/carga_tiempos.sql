@@ -55,7 +55,9 @@ CREATE UNIQUE CLUSTERED INDEX cx_cal ON #cal (DIA);
 hist AS (
     SELECT MS.id_m_solicitud AS SOLICITUD, MS.id_his_m_solicitud AS ID_MOVIMIENTO,
            MS.his_msol_estado AS ID_ESTADO,
-           COALESCE(E.nombre_estado, CONCAT('SIN NOMBRE ', MS.his_msol_estado)) AS ESTADO,
+           -- NCHAR(160) (espacio no separable) llega en algunos nombres de estado (CR: "TUD\xa0POR MONTO");
+           -- se normaliza a espacio normal para que las reglas TUD/DESISTIO/RECHAZADO lo reconozcan
+           LTRIM(RTRIM(REPLACE(COALESCE(E.nombre_estado, CONCAT('SIN NOMBRE ', MS.his_msol_estado)), NCHAR(160), N' '))) AS ESTADO,   -- sin espacios sobrantes (PA: " RECHAZADO POR INCONSISTENCIAS")
            MS.his_msol_fecha_modifica AS FECHA_HORA,
            MS.his_msol_usuario_modifica AS ID_USUARIO_MODIFICA,
            LTRIM(RTRIM(CONCAT(U.usu_nombre, ' ', U.usu_apellido1, ' ', U.usu_apellido2))) AS USUARIO_MODIFICA
