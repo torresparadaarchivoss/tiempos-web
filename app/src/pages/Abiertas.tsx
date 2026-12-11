@@ -98,7 +98,7 @@ export default function Abiertas() {
   return (
     <div className={cargando && dato ? 'resumen recalculando' : 'resumen'}>
       {cargando && dato && <div className="actualizando" role="status">Actualizando…</div>}
-      <Cabecera kicker="Abiertas y posibles errores" titulo="Solicitudes que esperan nuestro apoyo" sub="Solicitudes que siguen abiertas: en proceso, estancadas o en abandono (un solo estado). Las alertas señalan casos a revisar." pose="prestamito_senalando" />
+      <Cabecera kicker="Abiertas/En proceso" titulo="Solicitudes que esperan nuestro apoyo" sub="Solicitudes que siguen abiertas: en proceso, estancadas o en abandono (un solo estado). Las alertas señalan casos a revisar." pose="prestamito_senalando" />
 
       <div className="filtros-resumen">
         <label>Desde<input type="date" lang="es-CR" value={desde} disabled={todo} onChange={(e) => e.target.value && setPeriodo({ desde: e.target.value, hasta })} /></label>

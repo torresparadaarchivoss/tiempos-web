@@ -120,7 +120,8 @@ input[type="date"], input[type="text"] { font: inherit; padding: .5rem .6rem; bo
 .mapa td, .mapa th { text-align: center; padding: .3rem; font-size: .8rem; }
 
 /* Resumen */
-.resumen { margin-top: 1rem; display: grid; gap: 1rem; }
+.resumen { margin-top: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }   /* la columna no crece con tablas anchas */
+.resumen > .tarjeta-seccion, .grid-dos > .tarjeta-seccion { min-width: 0; }
 .filtros-resumen { display: flex; flex-wrap: wrap; gap: 1rem; background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: .8rem 1rem; }
 .filtros-resumen label { margin: 0; min-width: 160px; }
 .filtros-resumen select { font: inherit; width: 100%; padding: .5rem .6rem; border: 1px solid var(--borde); border-radius: 8px; background: #fff; margin-top: .25rem; }

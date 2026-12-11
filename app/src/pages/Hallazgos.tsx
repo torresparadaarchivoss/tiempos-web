@@ -246,7 +246,7 @@ export default function Hallazgos() {
                     return (
                       <tr key={r.desde + r.hacia}>
                         <td>{r.desde}</td><td>{r.hacia}</td>
-                        <td><span className="barra-mini" style={{ width: `${(r.veces / max) * 100}%` }} /> {nf(r.veces)}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}><span className="barra-mini" style={{ width: `${(r.veces / max) * 100}px` }} /> {nf(r.veces)}</td>
                         <td>{nf(r.solicitudes)}</td>
                       </tr>
                     )
