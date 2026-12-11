@@ -30,7 +30,7 @@ const SECCIONES = [
 ]
 
 export default function Layout() {
-  const { perfil, paises, salir } = useAuth()
+  const { perfil, adminPaises, paises, salir } = useAuth()
   const [elegido, setElegido] = useState<number | null>(null)
   const [resultado, setResultado] = useState<'EXITOSA' | 'TODOS'>('EXITOSA')
   const [periodo, setPeriodoEstado] = useState<Periodo>(periodoInicial)
@@ -83,7 +83,7 @@ export default function Layout() {
         </label>
 
         <nav className="menu-secciones">
-          {SECCIONES.filter((s) => s.to !== '/parametros' || perfil?.es_admin).map((s) =>
+          {SECCIONES.filter((s) => s.to !== '/parametros' || perfil?.es_admin || adminPaises.length > 0).map((s) =>
             s.listo ? (
               <NavLink key={s.to} to={s.to}>{s.titulo}</NavLink>
             ) : (

@@ -15,11 +15,11 @@ import ErrorBoundary from './components/ErrorBoundary'
 import Comparativo from './pages/Comparativo'
 import CambiarClave from './pages/CambiarClave'
 
-// Solo el administrador ve Parámetros; los visualizadores son redirigidos al Resumen
+// Parámetros: super admin o administrador de algún país; los demás son redirigidos al Resumen
 function SoloAdmin({ children }: { children: ReactNode }) {
-  const { perfil, cargando } = useAuth()
+  const { perfil, adminPaises, cargando } = useAuth()
   if (cargando) return <p className="cargando">Cargando…</p>
-  if (!perfil?.es_admin) return <Navigate to="/resumen" replace />
+  if (!perfil?.es_admin && adminPaises.length === 0) return <Navigate to="/resumen" replace />
   return children
 }
 

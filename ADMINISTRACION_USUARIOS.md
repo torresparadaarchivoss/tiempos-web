@@ -42,8 +42,9 @@ Solo el **super admin** puede crear perfiles y dar o quitar accesos. Los admins 
 Los scripts de esta guía asumen que la cuenta ya existe en Supabase Auth. Para crearla:
 
 1. En el dashboard de Supabase del proyecto de tiempos, entra a **Authentication → Users**.
-2. Usa **Invite user** con el correo de la persona. Ella recibe un enlace para poner su contraseña.
-3. Luego corre el script de alta (sección 4) con ese mismo correo.
+2. Usa **Add user → Create new user**. Escribe el correo de la persona y la contraseña genérica que le asignas. Marca **Auto Confirm User** para que pueda entrar sin verificar correo. No se envían invitaciones.
+3. Luego corre el script de alta (sección 4.2) con ese mismo correo.
+4. Entrega la contraseña genérica a la persona por un canal seguro. Al entrar por primera vez, la app le pide crear su propia contraseña (por eso el script 4.2 pone `debe_cambiar_clave = true`).
 
 Si el correo no existe en Auth, los scripts no hacen nada y no dan error. Revisa siempre el mensaje "Success. No rows returned" o el número de filas afectadas.
 
