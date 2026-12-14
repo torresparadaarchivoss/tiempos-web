@@ -258,7 +258,9 @@ export default function Hallazgos() {
                 </table>
               ) : <p className="sub">¡Cero retrocesos en el periodo!</p>}
             </div>
-            <div className="tarjeta-seccion">
+          </div>
+
+          <div className="tarjeta-seccion">
               <h2>Motivos de rechazo más frecuentes</h2>
               <p className="sub">
                 {motivos && motivos.rechazadas
@@ -280,7 +282,6 @@ export default function Hallazgos() {
                   })}</tbody>
                 </table>
               ) : <p className="sub">Sin motivos registrados en el periodo.</p>}
-            </div>
           </div>
 
           <div className="tarjeta-seccion">
