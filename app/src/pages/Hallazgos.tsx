@@ -243,7 +243,7 @@ export default function Hallazgos() {
               <h2>Retrocesos más frecuentes</h2>
               <p className="sub">Pasos que devuelven la solicitud a un estado ya visitado</p>
               {dato.retrocesos?.length ? (
-                <table>
+                <table className="tabla-ajustada">
                   <thead><tr><th>Desde</th><th>Vuelve a</th><th>Veces</th><th>Solicitudes</th></tr></thead>
                   <tbody>{dato.retrocesos.map((r) => {
                     const max = Math.max(...dato.retrocesos!.map((x) => x.veces), 1)
