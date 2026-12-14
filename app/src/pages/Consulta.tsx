@@ -24,6 +24,8 @@ const FASE_COLOR: Record<string, string> = {
 }
 const fmtFecha = (s: string | null) => (s ? new Date(s).toLocaleString('es-CR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
 const fmtH = (h: number | null) => (h == null ? '—' : `${h.toFixed(1)} HH`)
+// Menos de 1 HH se muestra en minutos: 0.08 HH no dice nada, 5 min sí
+const fmtHH = (h: number | null) => (h == null ? '—' : h < 1 ? `${Math.round(h * 60)} min` : `${h.toFixed(2)} HH`)
 
 export default function Consulta() {
   const { pais, rolesDac } = useOutletContext<{ pais: { id_pais: number; nombre: string }; rolesDac: string[] }>()
@@ -134,7 +136,7 @@ export default function Consulta() {
                 <tbody>{movs.map((m) => (
                   <tr key={m.orden} className={m.fuera_analisis ? 'fila-fuera' : ''}>
                     <td>{m.orden}</td><td>{m.estado}</td><td>{fmtFecha(m.fecha_hora)}</td><td>{fmtFecha(m.fecha_fin)}</td>
-                    <td>{m.hh == null ? '—' : m.hh.toFixed(2)}</td><td>{m.horas_estado == null ? '—' : m.horas_estado.toFixed(1)}</td>
+                    <td>{fmtHH(m.hh)}</td><td>{m.horas_estado == null ? '—' : m.horas_estado.toFixed(1)}</td>
                     <td>{m.usuario ?? '—'}</td><td>{m.rol}</td><td>{m.fuera_analisis ? 'Sí' : 'No'}</td>
                   </tr>
                 ))}</tbody>
