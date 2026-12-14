@@ -169,10 +169,10 @@ mae AS (
     WHERE id_pais = @IdPais AND msol_fecha_crea >= @FechaDesde
 ),
 bit AS (   -- bitácora sin duplicados: prefiere la fila con promotor informado
-    SELECT q.Num_Solicitud, q.Cliente, q.Tipo_Credito, q.Promotor, q.Suc_Origen, q.Categorizacion, q.REGISTROS_BITACORA,
+    SELECT q.Num_Solicitud, q.Cliente, q.Tipo_Credito, q.Promotor, q.Suc_Origen, q.Categorizacion, q.Motivo_Rechazo, q.REGISTROS_BITACORA,
            CASE WHEN q.Cliente IS NULL THEN 1 ELSE COUNT(*) OVER (PARTITION BY q.Cliente) END AS SOLICITUDES_CLIENTE
     FROM (
-        SELECT B.Num_Solicitud, B.Cliente, B.Tipo_Credito, B.Promotor, B.Suc_Origen, B.Categorizacion,
+        SELECT B.Num_Solicitud, B.Cliente, B.Tipo_Credito, B.Promotor, B.Suc_Origen, B.Categorizacion, B.Motivo_Rechazo,
                COUNT(*) OVER (PARTITION BY B.Num_Solicitud) AS REGISTROS_BITACORA,
                ROW_NUMBER() OVER (PARTITION BY B.Num_Solicitud
                                   ORDER BY CASE WHEN NULLIF(LTRIM(RTRIM(B.Promotor)), '') IS NULL THEN 1 ELSE 0 END,
@@ -185,6 +185,7 @@ bit AS (   -- bitácora sin duplicados: prefiere la fila con promotor informado
 SELECT
     s.SOLICITUD, b.Cliente AS CLIENTE, b.Tipo_Credito AS TIPO_SOLICITUD, b.Promotor AS PROMOTOR,
     b.Suc_Origen AS SUCURSAL, b.Categorizacion AS ETAPA_BITACORA, b.REGISTROS_BITACORA,
+    LTRIM(RTRIM(REPLACE(b.Motivo_Rechazo, NCHAR(160), N' '))) AS MOTIVO_RECHAZO,   -- mismo criterio de espacios que el estado
     x.CREA AS FECHA_CREACION,   -- msol_fecha_crea si es <= primer movimiento; si no, el primer movimiento
     CASE WHEN mae.FECHA_CREACION_DWH > s.FECHA_PRIMER_MOV THEN 1 ELSE 0 END AS CREACION_POSTERIOR_A_PRIMER_MOV,
     s.FECHA_PRIMER_MOV, s.FECHA_ULTIMO_MOV, x.FIN_CICLO AS FECHA_FIN_CICLO,   -- abierta: corre hasta @Ahora

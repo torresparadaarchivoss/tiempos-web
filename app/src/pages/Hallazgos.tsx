@@ -24,6 +24,7 @@ type Distribucion = {
   n_sin: number; n_con: number; med_sin: number | null; med_con: number | null
 }
 type Pendientes = { veces: number; solicitudes_con: number; solicitudes_total: number }
+type Motivos = { rechazadas: number; con_motivo: number; motivos: { motivo: string; solicitudes: number }[] }
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const RES_COLOR: Record<string, string> = {
@@ -68,6 +69,7 @@ export default function Hallazgos() {
   const [dato, setDato] = useState<Dato | null>(null)
   const [dist, setDist] = useState<Distribucion | null>(null)
   const [pend, setPend] = useState<Pendientes | null>(null)
+  const [motivos, setMotivos] = useState<Motivos | null>(null)
   const [tipos, setTipos] = useState<string[]>([])
   const [etapas, setEtapas] = useState<string[]>([])
   const [canales, setCanales] = useState<string[]>([])
@@ -101,12 +103,14 @@ export default function Hallazgos() {
       sb.rpc('insights', { ...args, p_dimension: dimension, p_sla: sla }),
       sb.rpc('insights_distribucion', args),
       sb.rpc('pendientes_generados', { ...base, p_resultados: null }),   // todas las solicitudes del periodo
-    ]).then(([r1, r2, r3]) => {
+      sb.rpc('motivos_rechazo', { p_pais: base.p_pais, p_desde: desde, p_hasta: hasta, p_tipos: base.p_tipos, p_etapas: base.p_etapas, p_canales: base.p_canales }),
+    ]).then(([r1, r2, r3, r4]) => {
       if (!vivo) return
       if (r1.error) setError('No se pudo calcular: ' + r1.error.message)
       else setDato(r1.data as Dato)
       setDist(r2.error ? null : (r2.data as Distribucion))
       setPend(r3.error ? null : (r3.data as Pendientes))
+      setMotivos(r4.error ? null : (r4.data as Motivos))
       setCargando(false)
     })
     return () => { vivo = false }
@@ -253,6 +257,29 @@ export default function Hallazgos() {
                   })}</tbody>
                 </table>
               ) : <p className="sub">¡Cero retrocesos en el periodo!</p>}
+            </div>
+            <div className="tarjeta-seccion">
+              <h2>Motivos de rechazo más frecuentes</h2>
+              <p className="sub">
+                {motivos && motivos.rechazadas
+                  ? `${nf(motivos.con_motivo)} de ${nf(motivos.rechazadas)} solicitudes rechazadas tienen motivo registrado`
+                  : 'Solicitudes rechazadas del periodo'}
+              </p>
+              {motivos?.motivos.length ? (
+                <table>
+                  <thead><tr><th>Motivo</th><th>Solicitudes</th><th>% de rechazadas</th></tr></thead>
+                  <tbody>{motivos.motivos.map((m) => {
+                    const max = Math.max(...motivos.motivos.map((x) => x.solicitudes), 1)
+                    return (
+                      <tr key={m.motivo}>
+                        <td>{m.motivo}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}><span className="barra-mini" style={{ width: `${(m.solicitudes / max) * 100}px` }} /> {nf(m.solicitudes)}</td>
+                        <td>{fmtPct(m.solicitudes / motivos.rechazadas)}</td>
+                      </tr>
+                    )
+                  })}</tbody>
+                </table>
+              ) : <p className="sub">Sin motivos registrados en el periodo.</p>}
             </div>
           </div>
 
