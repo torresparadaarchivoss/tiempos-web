@@ -105,6 +105,23 @@ export default function Resumen() {
     return null
   }
   const p90 = formalizadas ? percentil(0.9) : null
+  const p50 = formalizadas ? percentil(0.5) : null
+
+  // Comparación contra el periodo anterior: mismo número de meses, justo antes del periodo elegido
+  const promedio = formalizadas ? sumaHH / formalizadas : null
+  const nMes = meses.filter((m) => m >= mDesde && m <= mHasta).length
+  const mesesPrev = meses.filter((m) => m < mDesde).slice(-nMes)
+  const fPrev = filas.filter((x) => mesesPrev.includes(x.mes)
+    && (tipo === TODOS || unificarTipo(x.tipo_solicitud) === tipo)
+    && (etapa === TODOS || (x.etapa || 'SIN CATEGORIZAR') === etapa))
+  const formPrev = fPrev.reduce((a, x) => a + x.formalizadas, 0)
+  const promPrev = formPrev ? fPrev.reduce((a, x) => a + Number(x.suma_hh_formalizado), 0) / formPrev : null
+  const deltaProm = promedio != null && promPrev != null ? promedio - promPrev : null
+  const textoDelta = deltaProm == null
+    ? 'sin periodo anterior con datos'
+    : Math.abs(deltaProm) < 1 / 60
+      ? 'igual que el periodo anterior'
+      : `${deltaProm < 0 ? '▼' : '▲'} ${fmtHH(Math.abs(deltaProm))} ${deltaProm < 0 ? 'más rápido' : 'más lento'} que el periodo anterior`
 
   // Series mensuales para mini gráficos y tendencia
   const mesesF = [...new Set(f.map((x) => x.mes))].sort()
@@ -141,7 +158,8 @@ export default function Resumen() {
       </div>
 
       <div className="kpis">
-        <Kpi label="Lead Time promedio de formalización" value={fmtHH(formalizadas ? sumaHH / formalizadas : null)} foot="horas hábiles, días-horas-minutos" tono="cielo" spark={serie.map((x) => x.prom)} />
+        <Kpi label="Lead Time promedio de formalización" value={fmtHH(promedio)} foot={textoDelta} tono="cielo" spark={serie.map((x) => x.prom)} />
+        <Kpi label="Lead Time mediano (P50, aprox.)" value={p50 == null ? `> ${SLA_HH} HH` : fmtHH(p50)} foot="la mitad de las formalizadas tarda igual o menos" tono="lima" />
         <Kpi label="Formalizadas en ≤ 8 HH" value={fmtPct(formalizadas ? hasta8 / formalizadas : NaN)} foot={`${fmtNum(hasta8)} de ${fmtNum(formalizadas)} formalizadas`} tono="verde" relleno spark={serie.map((x) => x.h8)} />
         <Kpi label="Lead Time P90 de formalización (aprox.)" value={p90 == null ? `> ${SLA_HH} HH` : fmtHH(p90)} foot="el 10% más lento; estimado por rangos" tono="naranja" />
         <Kpi label="Solicitudes creadas" value={fmtNum(creadas)} foot={`${fmtNum(formalizadas)} formalizadas · ${fmtNum(abiertas)} abiertas`} tono="navy" spark={serie.map((x) => x.creadas)} />
