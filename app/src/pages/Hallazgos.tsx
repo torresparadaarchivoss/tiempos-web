@@ -26,6 +26,7 @@ type Distribucion = {
 }
 type Pendientes = { veces: number; solicitudes_con: number; solicitudes_total: number }
 type Motivos = { rechazadas: number; con_motivo: number; motivos: { motivo: string; solicitudes: number }[] }
+type LeadTime = { n: number; promedio: number | null; mediana: number | null }
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const RES_COLOR: Record<string, string> = {
@@ -71,6 +72,8 @@ export default function Hallazgos() {
   const [dist, setDist] = useState<Distribucion | null>(null)
   const [pend, setPend] = useState<Pendientes | null>(null)
   const [motivos, setMotivos] = useState<Motivos | null>(null)
+  const [ltCur, setLtCur] = useState<LeadTime | null>(null)
+  const [ltPrev, setLtPrev] = useState<LeadTime | null>(null)
   const [tipos, setTipos] = useState<string[]>([])
   const [etapas, setEtapas] = useState<string[]>([])
   const [canales, setCanales] = useState<string[]>([])
@@ -100,18 +103,31 @@ export default function Hallazgos() {
       p_tipos: tiposConsulta(tipo), p_etapas: etapaConsulta(etapa), p_canales: canal ? [canal] : null,
     }
     const args = { ...base, p_resultados: resultado === 'TODOS' ? null : ['EXITOSA'] }
+    // Periodo anterior: mismo número de días, justo antes del elegido
+    const ms = 86400000
+    const ini = new Date(desde + 'T00:00:00')
+    const fin = new Date(hasta + 'T00:00:00')
+    const dias = Math.round((fin.getTime() - ini.getTime()) / ms) + 1
+    const ymdLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const prevHasta = ymdLocal(new Date(ini.getTime() - ms))
+    const prevDesde = ymdLocal(new Date(ini.getTime() - dias * ms))
+    const ltArgs = { p_pais: base.p_pais, p_tipos: base.p_tipos, p_canales: base.p_canales, p_resultados: args.p_resultados, p_etapas: base.p_etapas }
     Promise.all([
       sb.rpc('insights', { ...args, p_dimension: dimension, p_sla: sla }),
       sb.rpc('insights_distribucion', args),
       sb.rpc('pendientes_generados', { ...base, p_resultados: null }),   // todas las solicitudes del periodo
       sb.rpc('motivos_rechazo', { p_pais: base.p_pais, p_desde: desde, p_hasta: hasta, p_tipos: base.p_tipos, p_etapas: base.p_etapas, p_canales: base.p_canales }),
-    ]).then(([r1, r2, r3, r4]) => {
+      sb.rpc('lead_time_periodo', { ...ltArgs, p_desde: desde, p_hasta: hasta }),
+      sb.rpc('lead_time_periodo', { ...ltArgs, p_desde: prevDesde, p_hasta: prevHasta }),
+    ]).then(([r1, r2, r3, r4, r5, r6]) => {
       if (!vivo) return
       if (r1.error) setError('No se pudo calcular: ' + r1.error.message)
       else setDato(r1.data as Dato)
       setDist(r2.error ? null : (r2.data as Distribucion))
       setPend(r3.error ? null : (r3.data as Pendientes))
       setMotivos(r4.error ? null : (r4.data as Motivos))
+      setLtCur(r5.error ? null : (r5.data as LeadTime))
+      setLtPrev(r6.error ? null : (r6.data as LeadTime))
       setCargando(false)
     })
     return () => { vivo = false }
@@ -123,6 +139,13 @@ export default function Hallazgos() {
   const tendMeses = [...new Set(dato?.tendencia?.map((t) => t.mes) ?? [])].sort()
   const tendRes = [...new Set(dato?.tendencia?.map((t) => t.resultado) ?? [])]
   const costo = dato?.costo_retroceso
+  // Delta del Lead Time promedio contra el periodo anterior
+  const deltaLt = ltCur?.promedio != null && ltPrev?.promedio != null ? ltCur.promedio - ltPrev.promedio : null
+  const textoDeltaLt = deltaLt == null
+    ? 'sin periodo anterior con datos'
+    : Math.abs(deltaLt) < 1 / 60
+      ? 'igual que el periodo anterior'
+      : `${deltaLt < 0 ? '▼' : '▲'} ${fmtH(Math.abs(deltaLt))} ${deltaLt < 0 ? 'más rápido' : 'más lento'} que el periodo anterior`
 
   // Histograma: % de cada grupo por tramo de Lead Time (los dos grupos quedan en la misma escala)
   const serieDist = (g: 'sin' | 'con') => {
@@ -155,8 +178,10 @@ export default function Hallazgos() {
       {dato && (
         <>
           <div className="kpis">
+            <Kpi label="Lead Time promedio de formalización" value={fmtH(ltCur?.promedio ?? null)} foot={textoDeltaLt} tono="cielo" />
+            <Kpi label="Lead Time mediano (P50)" value={fmtH(ltCur?.mediana ?? null)} foot="la mitad de las formalizadas tarda igual o menos" tono="lima" />
             <Kpi label="Formalizadas sin retrocesos" value={fmtPct(dato.pct_sin_retrocesos)} foot="pasaron por el flujo sin volver atrás" tono="verde" />
-            <Kpi label="Costo de un retroceso" value={costo == null ? '—' : `${costo > 0 ? '+' : ''}${costo.toFixed(1)} HH`} foot="Lead Time mediano con retrocesos menos sin retrocesos" tono="rojo" />
+            <Kpi label="Costo de un retroceso" value={costo == null ? '—' : `${costo > 0 ? '+' : costo < 0 ? '−' : ''}${fmtH(Math.abs(costo))}`} foot="Lead Time mediano con retrocesos menos sin retrocesos" tono="rojo" />
             <Kpi label="Tipo más lento" value={tipoMasLento?.grupo ?? '—'} foot={tipoMasLento ? `Lead Time mediano ${fmtH(tipoMasLento.mediana)}` : ''} tono="naranja" />
             <Kpi
               label="N° de pendientes generados"
