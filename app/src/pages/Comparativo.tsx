@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { useContexto, mesDe, finDeMes } from '../lib/contexto'
+import { fmtDHM } from '../lib/duracion'
 import { listaTipos, unificarTipo, etiquetaResultado, listaEtapas } from '../lib/tipos'
 import { leerTodas } from '../lib/paginar'
 import { ymd } from '../lib/fechas'
@@ -20,7 +21,7 @@ const MIN_N = 5
 const COLOR_PAIS = [PALETA.verde, PALETA.cielo, PALETA.naranja, PALETA.navy]
 const fmtNum = (n: number) => n.toLocaleString('es-CR')
 const fmtPct = (x: number) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : '—')
-const fmtHH = (x: number) => (Number.isFinite(x) ? `${x.toFixed(1)} HH` : '—')
+const fmtHH = (x: number) => fmtDHM(Number.isFinite(x) ? x : null)
 const etiquetaMes = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('es-CR', { month: 'short', year: 'numeric' })
 
 export default function Comparativo() {
