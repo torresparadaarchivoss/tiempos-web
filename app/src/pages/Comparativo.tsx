@@ -110,17 +110,6 @@ export default function Comparativo() {
   const textoPp = (a: number, b: number) => (Number.isFinite(a) && Number.isFinite(b)
     ? `${a >= b ? '▲' : '▼'} ${Math.abs((a - b) * 100).toFixed(1)} pp vs. periodo anterior`
     : 'sin periodo anterior con datos')
-  // Mismo periodo del año anterior: queda lista para cuando haya histórico cargado
-  const desplazarAnio = (m: string, n: number) => `${Number(m.slice(0, 4)) + n}${m.slice(4)}`
-  const mesesAnio = meses.filter((m) => m >= desplazarAnio(mDesde, -1) && m <= desplazarAnio(mHasta, -1))
-  const fAnio = filas.filter((x) => mesesAnio.includes(x.mes)
-    && (!tipo || unificarTipo(x.tipo_solicitud) === tipo)
-    && (!etapa || (x.etapa || 'SIN CATEGORIZAR') === etapa))
-  const totalAnio = agg(fAnio)
-  const dAnio = Number.isFinite(total.prom) && Number.isFinite(totalAnio.prom) ? total.prom - totalAnio.prom : null
-  const textoAnio = dAnio == null
-    ? 'sin histórico del año anterior aún'
-    : `${dAnio < 0 ? '▼' : '▲'} ${fmtDHM(Math.abs(dAnio))} vs. mismo periodo del año anterior`
   const nombres = porPais.map((p) => p.nombre)
   const colores = porPais.map((p) => COLOR_PAIS[p.id % COLOR_PAIS.length])
 
@@ -183,7 +172,7 @@ export default function Comparativo() {
       <div className="kpis">
         <Kpi label="Solicitudes creadas (todos)" value={fmtNum(total.creadas)} foot={`${fmtNum(total.formal)} formalizadas · ${textoPct(total.creadas, totalPrev.creadas)}`} tono="navy" />
         <Kpi label="Conversión regional" value={fmtPct(total.conv)} foot={textoPp(total.conv, totalPrev.conv)} tono="verde" relleno />
-        <Kpi label="Lead Time promedio de formalización" value={fmtHH(total.prom)} foot={`${textoDelta} · ${textoAnio}`} tono="cielo" />
+        <Kpi label="Lead Time promedio de formalización" value={fmtHH(total.prom)} foot={textoDelta} tono="cielo" />
         <Kpi label={`Dentro del SLA (${SLA_HH} HH)`} value={fmtPct(total.sla)} foot={textoPp(total.sla, totalPrev.sla)} tono="lima" />
       </div>
 
