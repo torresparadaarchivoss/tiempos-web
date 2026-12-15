@@ -6,7 +6,7 @@ import { leerTodas } from '../lib/paginar'
 import { ymd } from '../lib/fechas'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
 import LeadTimeMes from '../components/LeadTimeMes'
-import { fmtDHM as fmtHH } from '../lib/duracion'
+import { fmtDHM as fmtHH, claseTiempo } from '../lib/duracion'
 
 // Resumen: cifras agregadas por mes, tipo y resultado (tabla resumen_mensual). Sin datos por solicitud.
 type Fila = {
@@ -169,7 +169,7 @@ export default function Resumen() {
             <tbody>{serie.map((x) => (
               <tr key={x.mes}>
                 <td>{etiquetaMes(x.mes)}</td>
-                <td>{fmtHH(Number.isFinite(x.prom) ? x.prom : null)}</td><td>{fmtPct(x.sla)}</td>
+                <td className={claseTiempo(x.prom)}>{fmtHH(Number.isFinite(x.prom) ? x.prom : null)}</td><td>{fmtPct(x.sla)}</td>
                 <td>{fmtNum(x.formalizadas)}</td><td>{fmtNum(x.creadas)}</td>
               </tr>
             ))}</tbody>

@@ -112,6 +112,10 @@ input[type="date"], input[type="text"] { font: inherit; padding: .5rem .6rem; bo
 .tarjeta-seccion table td, .tarjeta-seccion table th { white-space: nowrap; }
 .tarjeta-seccion table.tabla-ajustada td, .tarjeta-seccion table.tabla-ajustada th { white-space: normal; }   /* tablas dentro de una columna angosta del grid */
 .celda-alerta { white-space: normal !important; min-width: 260px; color: #8a1d24; font-weight: 600; }
+/* Tiempos en tablas: color según SLA de 24 HH (≤8 bueno, 8–24 atención, >24 fuera de SLA) */
+.tiempo-bueno { color: var(--verde); font-weight: 700; }
+.tiempo-atencion { color: #9a7400; font-weight: 700; }
+.tiempo-critico { color: var(--rojo); font-weight: 800; background: #fdecec; border-radius: 6px; }
 .fila-alerta td:first-child { border-left: 4px solid var(--rojo); }
 .fila-fuera td { color: var(--gris); }
 .fila-enlace { cursor: pointer; }
