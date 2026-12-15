@@ -169,24 +169,7 @@ export default function Comparativo() {
         </div>
       </div>
 
-      <div className="grid-dos">
-        <div className="tarjeta-seccion">
-          <h2>Solicitudes creadas por país</h2>
-          <Grafico height={300} data={[{ type: 'bar', x: nombres, y: porPais.map((p) => p.creadas), marker: { color: colores }, text: porPais.map((p) => fmtNum(p.creadas)), textposition: 'outside' }]} layout={{ showlegend: false }} />
-        </div>
-        <div className="tarjeta-seccion">
-          <h2>Conversión a formalizada</h2>
-          <Grafico height={300} data={[{ type: 'bar', x: nombres, y: porPais.map((p) => p.conv), marker: { color: colores }, text: porPais.map((p) => fmtPct(p.conv)), textposition: 'outside' }]} layout={{ showlegend: false, yaxis: { tickformat: '.0%' } }} />
-        </div>
-      </div>
-
-      <div className="tarjeta-seccion">
-        <h2>Resultado final por país</h2>
-        <p className="sub">Participación de cada resultado en las solicitudes creadas</p>
-        <Grafico height={320} data={resTrazas} layout={{ barmode: 'stack', yaxis: { tickformat: '.0%' } }} />
-      </div>
-
-      <h2 className="seccion">Hallazgos</h2>
+      <h2 className="seccion">Tiempos</h2>
       <div className="grid-dos">
         <div className="tarjeta-seccion">
           <h2>Lead Time promedio de formalización por mes</h2>
@@ -204,6 +187,24 @@ export default function Comparativo() {
         <h2>Lead Time promedio por tipo de solicitud</h2>
         <p className="sub">Cada tipo por país (mínimo {MIN_N} formalizadas; PERSONAL se suma a NO ASALARIADO)</p>
         <Grafico height={340} data={tipoTrazas} layout={{ barmode: 'group', yaxis: { title: { text: 'Lead Time promedio (HH)' } }, shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: SLA_HH, y1: SLA_HH, line: { color: PALETA.gris, dash: 'dash' } }] }} />
+      </div>
+
+      <h2 className="seccion">Solicitudes</h2>
+      <div className="grid-dos">
+        <div className="tarjeta-seccion">
+          <h2>Solicitudes creadas por país</h2>
+          <Grafico height={300} data={[{ type: 'bar', x: nombres, y: porPais.map((p) => p.creadas), marker: { color: colores }, text: porPais.map((p) => fmtNum(p.creadas)), textposition: 'outside' }]} layout={{ showlegend: false }} />
+        </div>
+        <div className="tarjeta-seccion">
+          <h2>Conversión a formalizada</h2>
+          <Grafico height={300} data={[{ type: 'bar', x: nombres, y: porPais.map((p) => p.conv), marker: { color: colores }, text: porPais.map((p) => fmtPct(p.conv)), textposition: 'outside' }]} layout={{ showlegend: false, yaxis: { tickformat: '.0%' } }} />
+        </div>
+      </div>
+
+      <div className="tarjeta-seccion">
+        <h2>Resultado final por país</h2>
+        <p className="sub">Participación de cada resultado en las solicitudes creadas</p>
+        <Grafico height={320} data={resTrazas} layout={{ barmode: 'stack', yaxis: { tickformat: '.0%' } }} />
       </div>
     </div>
   )
