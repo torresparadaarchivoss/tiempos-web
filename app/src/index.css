@@ -112,6 +112,10 @@ input[type="date"], input[type="text"] { font: inherit; padding: .5rem .6rem; bo
 .tarjeta-seccion table td, .tarjeta-seccion table th { white-space: nowrap; }
 .tarjeta-seccion table.tabla-ajustada td, .tarjeta-seccion table.tabla-ajustada th { white-space: normal; }   /* tablas dentro de una columna angosta del grid */
 .celda-alerta { white-space: normal !important; min-width: 260px; color: #8a1d24; font-weight: 600; }
+.tarjetas-pais { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .8rem; margin: 1rem 0; }
+.tarjeta-pais-tiempo { background: #fff; border: 1px solid var(--borde); border-top: 5px solid var(--verde); border-radius: 14px; padding: .8rem 1rem; display: grid; gap: .25rem; box-shadow: 0 1px 2px rgba(6,37,91,.06); }
+.tarjeta-pais-tiempo .pais-nombre { font-weight: 700; color: var(--navy); }
+.tarjeta-pais-tiempo .pais-lt { font-size: 1.6rem; font-weight: 800; }
 /* Tiempos en tablas: color según SLA de 24 HH (≤8 bueno, 8–24 atención, >24 fuera de SLA) */
 .tiempo-bueno { color: var(--verde); font-weight: 700; }
 .tiempo-atencion { color: #9a7400; font-weight: 700; }
