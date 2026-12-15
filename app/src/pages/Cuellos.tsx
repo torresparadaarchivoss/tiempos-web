@@ -3,6 +3,7 @@ import { sb } from '../lib/supabase'
 import { useContexto } from '../lib/contexto'
 import { listaTipos, tiposConsulta, listaEtapas, etapaConsulta } from '../lib/tipos'
 import { leerTodas } from '../lib/paginar'
+import { fmtDHM } from '../lib/duracion'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
 
 // Cuellos y reprocesos. Cálculos en la base (función cuellos).
@@ -15,8 +16,11 @@ type Resultado = {
   estados: Estado[]
 }
 
+type LeadTime = { n: number; promedio: number | null; mediana: number | null }
+
 const fmtPct = (x: number | null | undefined) => (x == null || Number.isNaN(x) ? '—' : `${(x * 100).toFixed(1)}%`)
 const fmtNum = (n: number) => n.toLocaleString('es-CR')
+const fmtH = (h: number | null | undefined) => fmtDHM(h)
 
 export default function Cuellos() {
   const { pais, resultado, periodo, setPeriodo } = useContexto()
@@ -25,6 +29,8 @@ export default function Cuellos() {
   const [etapa, setEtapa] = useState('')
   const [canal, setCanal] = useState('')
   const [datos, setDatos] = useState<Resultado | null>(null)
+  const [ltCur, setLtCur] = useState<LeadTime | null>(null)
+  const [ltPrev, setLtPrev] = useState<LeadTime | null>(null)
   const [tipos, setTipos] = useState<string[]>([])
   const [etapas, setEtapas] = useState<string[]>([])
   const [canales, setCanales] = useState<string[]>([])
@@ -61,10 +67,38 @@ export default function Cuellos() {
     return () => { vivo = false }
   }, [pais.id_pais, desde, hasta, tipo, etapa, canal, resultado])
 
+  // Lead Time del periodo y del periodo anterior (mismo número de días, justo antes)
+  useEffect(() => {
+    let vivo = true
+    const ms = 86400000
+    const ini = new Date(desde + 'T00:00:00')
+    const dias = Math.round((new Date(hasta + 'T00:00:00').getTime() - ini.getTime()) / ms) + 1
+    const ymdLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const base = {
+      p_pais: pais.id_pais, p_tipos: tiposConsulta(tipo), p_etapas: etapaConsulta(etapa),
+      p_canales: canal ? [canal] : null, p_resultados: resultado === 'TODOS' ? null : ['EXITOSA'],
+    }
+    Promise.all([
+      sb.rpc('lead_time_periodo', { ...base, p_desde: desde, p_hasta: hasta }),
+      sb.rpc('lead_time_periodo', { ...base, p_desde: ymdLocal(new Date(ini.getTime() - dias * ms)), p_hasta: ymdLocal(new Date(ini.getTime() - ms)) }),
+    ]).then(([r1, r2]) => {
+      if (!vivo) return
+      setLtCur(r1.error ? null : (r1.data as LeadTime))
+      setLtPrev(r2.error ? null : (r2.data as LeadTime))
+    })
+    return () => { vivo = false }
+  }, [pais.id_pais, desde, hasta, tipo, etapa, canal, resultado])
+
   if (error) return <p className="error">{error}</p>
 
   const estados = datos?.estados ?? []
   const top = estados[0]
+  const deltaLt = ltCur?.promedio != null && ltPrev?.promedio != null ? ltCur.promedio - ltPrev.promedio : null
+  const textoDeltaLt = deltaLt == null
+    ? 'sin periodo anterior con datos'
+    : Math.abs(deltaLt) < 1 / 60
+      ? 'igual que el periodo anterior'
+      : `${deltaLt < 0 ? '▼' : '▲'} ${fmtH(Math.abs(deltaLt))} ${deltaLt < 0 ? 'más rápido' : 'más lento'} que el periodo anterior`
 
   return (
     <div className={cargando && datos ? 'resumen recalculando' : 'resumen'}>
@@ -84,6 +118,8 @@ export default function Cuellos() {
       {datos && (
         <>
           <div className="kpis">
+            <Kpi label="Lead Time promedio de formalización" value={fmtH(ltCur?.promedio ?? null)} foot={textoDeltaLt} tono="cielo" />
+            <Kpi label="Lead Time mediano (P50)" value={fmtH(ltCur?.mediana ?? null)} foot="la mitad de las formalizadas tarda igual o menos" tono="lima" />
             <Kpi label="Estado que más tiempo consume" value={top ? top.estado : '—'} foot={top ? `${(top.share * 100).toFixed(0)}% del Lead Time de formalización` : ''} tono="rojo" />
             <Kpi label="Solicitudes con retrocesos" value={fmtPct(datos.pct_con_retrocesos)} foot="volvieron a un estado ya visitado" tono="naranja" />
             <Kpi label="Retrocesos por solicitud" value={datos.retrocesos_promedio == null ? '—' : datos.retrocesos_promedio.toFixed(2)} foot="promedio" tono="verde" />
@@ -115,8 +151,8 @@ export default function Cuellos() {
                   const maxP90 = Math.max(...estados.map((x) => x.p90), 1)
                   return (
                     <tr key={e.estado}>
-                      <td>{e.estado}</td><td>{fmtNum(e.solicitudes)}</td><td>{e.mediana.toFixed(1)}</td>
-                      <td><span className="barra-mini" style={{ width: `${(e.p90 / maxP90) * 60}px` }} /> {e.p90.toFixed(1)}</td>
+                      <td>{e.estado}</td><td>{fmtNum(e.solicitudes)}</td><td>{fmtH(e.mediana)}</td>
+                      <td><span className="barra-mini" style={{ width: `${(e.p90 / maxP90) * 60}px` }} /> {fmtH(e.p90)}</td>
                     </tr>
                   )
                 })}</tbody>
