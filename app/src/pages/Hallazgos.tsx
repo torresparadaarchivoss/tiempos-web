@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { useContexto } from '../lib/contexto'
+import { fmtDHM } from '../lib/duracion'
 import { listaTipos, tiposConsulta, etiquetaResultado, listaEtapas, etapaConsulta } from '../lib/tipos'
 import { leerTodas } from '../lib/paginar'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
@@ -34,7 +35,7 @@ const RES_COLOR: Record<string, string> = {
 const MIN_N = 5
 const ANCHO = 4   // HH por tramo del histograma (el último tramo agrupa 60 HH o más)
 const TRAMOS = Array.from({ length: 16 }, (_, i) => (i < 15 ? `${i * ANCHO}–${(i + 1) * ANCHO}` : '60+'))
-const fmtH = (h: number | null | undefined) => (h == null ? '—' : `${h.toFixed(1)} HH`)
+const fmtH = (h: number | null | undefined) => fmtDHM(h)
 const fmtPct = (x: number | null | undefined) => (x == null ? '—' : `${(x * 100).toFixed(0)}%`)
 const nf = (n: number) => n.toLocaleString('es-CR')
 const colorSla = (s: number) => (s >= 0.8 ? PALETA.verde : s >= 0.5 ? PALETA.amarillo : PALETA.rojo)

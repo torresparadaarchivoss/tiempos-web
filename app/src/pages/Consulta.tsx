@@ -3,6 +3,7 @@ import { useLocation, useOutletContext } from 'react-router-dom'
 import { sb } from '../lib/supabase'
 import { unificarTipo, etiquetaResultado } from '../lib/tipos'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
+import { fmtDHM } from '../lib/duracion'
 
 // Consulta por solicitud: línea de tiempo de estados y detalle de movimientos (función consulta).
 type Sol = {
@@ -23,18 +24,6 @@ const FASE_COLOR: Record<string, string> = {
   EXITOSA: PALETA.verde, RECHAZADA: PALETA.rojo, DESERCION: PALETA.naranja, ABIERTA: PALETA.cielo, 'Fuera de análisis': '#A0AEC0',
 }
 const fmtFecha = (s: string | null) => (s ? new Date(s).toLocaleString('es-CR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
-const fmtH = (h: number | null) => (h == null ? '—' : `${h.toFixed(1)} HH`)
-// Menos de 1 HH se muestra en minutos: 0.08 HH no dice nada, 5 min sí
-const fmtHH = (h: number | null) => (h == null ? '—' : h < 1 ? `${Math.round(h * 60)} min` : `${h.toFixed(2)} HH`)
-// Formato 12d4h10min. Un día hábil = 9 HH (igual que el teórico diario de Equipo)
-const fmtDHM = (h: number | null) => {
-  if (h == null) return '—'
-  const total = Math.round(h * 60)
-  const d = Math.floor(total / 540)
-  const hr = Math.floor((total % 540) / 60)
-  const mi = total % 60
-  return `${d > 0 ? `${d}d` : ''}${d > 0 || hr > 0 ? `${hr}h` : ''}${mi}min`
-}
 
 export default function Consulta() {
   const { pais, rolesDac } = useOutletContext<{ pais: { id_pais: number; nombre: string }; rolesDac: string[] }>()
@@ -113,7 +102,7 @@ export default function Consulta() {
         <>
           <div className="kpis">
             <Kpi label="Resultado" value={etiquetaResultado(s.resultado)} foot={`${unificarTipo(s.tipo)} · ${s.promotor ?? ''}`} tono="verde" />
-            <Kpi label="Lead Time de formalización" value={fmtH(s.leadtime_formalizado)} foot="horas hábiles hasta aprobado informa" tono="cielo" />
+            <Kpi label="Lead Time de formalización" value={fmtDHM(s.leadtime_formalizado)} foot="horas hábiles hasta aprobado informa" tono="cielo" />
             <Kpi label="Horas hábiles en el análisis" value={s.solo_un_estado ? '—' : fmtDHM(s.hh_analisis)} foot={s.solo_un_estado ? 'un solo estado: no se mide' : ''} tono="navy" />
             <Kpi label="Tocada por DAC" value={s.tocada_dac ? 'Sí' : 'No'} foot={`${s.movs_dac} movimientos`} tono="naranja" />
           </div>
@@ -145,7 +134,7 @@ export default function Consulta() {
                 <tbody>{movs.map((m) => (
                   <tr key={m.orden} className={m.fuera_analisis ? 'fila-fuera' : ''}>
                     <td>{m.orden}</td><td>{m.estado}</td><td>{fmtFecha(m.fecha_hora)}</td><td>{fmtFecha(m.fecha_fin)}</td>
-                    <td>{fmtHH(m.hh)}</td><td>{m.horas_estado == null ? '—' : m.horas_estado.toFixed(1)}</td>
+                    <td>{fmtDHM(m.hh)}</td><td>{m.horas_estado == null ? '—' : m.horas_estado.toFixed(1)}</td>
                     <td>{m.usuario ?? '—'}</td><td>{m.rol}</td><td>{m.fuera_analisis ? 'Sí' : 'No'}</td>
                   </tr>
                 ))}</tbody>

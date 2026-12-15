@@ -6,6 +6,7 @@ import { leerTodas } from '../lib/paginar'
 import { ymd } from '../lib/fechas'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
 import LeadTimeMes from '../components/LeadTimeMes'
+import { fmtDHM as fmtHH } from '../lib/duracion'
 
 // Resumen: cifras agregadas por mes, tipo y resultado (tabla resumen_mensual). Sin datos por solicitud.
 type Fila = {
@@ -21,7 +22,6 @@ const RES_COLOR: Record<string, string> = {
 }
 const fmtNum = (n: number) => n.toLocaleString('es-CR')
 const fmtPct = (x: number) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : '—')
-const fmtHH = (x: number | null) => (x == null ? '—' : `${x.toFixed(1)} HH`)
 const etiquetaMes = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('es-CR', { month: 'short', year: 'numeric' })
 const pc = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : '—')
 
@@ -141,11 +141,40 @@ export default function Resumen() {
       </div>
 
       <div className="kpis">
-        <Kpi label="Solicitudes creadas" value={fmtNum(creadas)} foot={`${fmtNum(formalizadas)} formalizadas · ${fmtNum(abiertas)} abiertas`} tono="navy" spark={serie.map((x) => x.creadas)} />
-        <Kpi label="Conversión a formalizada" value={fmtPct(creadas ? formalizadas / creadas : NaN)} foot={`Rechazo ${pc(noFormal('RECHAZADA'), creadas)} · Deserción ${pc(noFormal('DESERCION'), creadas)}`} tono="lima" spark={serie.map((x) => x.conv)} />
-        <Kpi label="Lead Time promedio de formalización" value={fmtHH(formalizadas ? sumaHH / formalizadas : null)} tono="cielo" spark={serie.map((x) => x.prom)} />
+        <Kpi label="Lead Time promedio de formalización" value={fmtHH(formalizadas ? sumaHH / formalizadas : null)} foot="horas hábiles, días-horas-minutos" tono="cielo" spark={serie.map((x) => x.prom)} />
         <Kpi label="Formalizadas en ≤ 8 HH" value={fmtPct(formalizadas ? hasta8 / formalizadas : NaN)} foot={`${fmtNum(hasta8)} de ${fmtNum(formalizadas)} formalizadas`} tono="verde" relleno spark={serie.map((x) => x.h8)} />
         <Kpi label="Lead Time P90 de formalización (aprox.)" value={p90 == null ? `> ${SLA_HH} HH` : fmtHH(p90)} foot="el 10% más lento; estimado por rangos" tono="naranja" />
+        <Kpi label="Solicitudes creadas" value={fmtNum(creadas)} foot={`${fmtNum(formalizadas)} formalizadas · ${fmtNum(abiertas)} abiertas`} tono="navy" spark={serie.map((x) => x.creadas)} />
+        <Kpi label="Conversión a formalizada" value={fmtPct(creadas ? formalizadas / creadas : NaN)} foot={`Rechazo ${pc(noFormal('RECHAZADA'), creadas)} · Deserción ${pc(noFormal('DESERCION'), creadas)}`} tono="lima" spark={serie.map((x) => x.conv)} />
+      </div>
+
+      <div className="grid-dos">
+        <div className="tarjeta-seccion">
+          <h2>Lead Time de formalización por rango</h2>
+          <p className="sub">Cuántas formalizadas caen en cada rango de horas hábiles</p>
+          <Grafico
+            height={300}
+            data={[{
+              type: 'bar', x: ['≤ 8 HH', '8–16 HH', '16–24 HH', '> 24 HH'], y: rangos,
+              text: rangos.map((n) => (formalizadas ? `${Math.round((n / formalizadas) * 100)}%` : '')),
+              textposition: 'outside', marker: { color: [PALETA.verde, PALETA.cielo, PALETA.amarillo, PALETA.rojo] },
+            }]}
+            layout={{ yaxis: { title: { text: 'Solicitudes' } }, showlegend: false }}
+          />
+        </div>
+        <div className="tarjeta-seccion">
+          <h2>Lead Time por mes</h2>
+          <table>
+            <thead><tr><th>Mes</th><th>Lead Time prom.</th><th>% dentro del SLA</th><th>Formalizadas</th><th>Creadas</th></tr></thead>
+            <tbody>{serie.map((x) => (
+              <tr key={x.mes}>
+                <td>{etiquetaMes(x.mes)}</td>
+                <td>{fmtHH(Number.isFinite(x.prom) ? x.prom : null)}</td><td>{fmtPct(x.sla)}</td>
+                <td>{fmtNum(x.formalizadas)}</td><td>{fmtNum(x.creadas)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       </div>
 
       <div className="grid-dos">
@@ -177,34 +206,6 @@ export default function Resumen() {
             data={[{ type: 'pie', hole: 0.6, sort: false, labels: dona.map((x) => etiquetaResultado(x.r)), values: dona.map((x) => x.n), marker: { colors: dona.map((x) => RES_COLOR[x.r]) }, textinfo: 'percent' }]}
             layout={{ margin: { l: 8, r: 8, t: 20, b: 8 } }}
           />
-        </div>
-      </div>
-
-      <div className="grid-dos">
-        <div className="tarjeta-seccion">
-          <h2>Lead Time de formalización por rango</h2>
-          <p className="sub">Cuántas formalizadas caen en cada rango de horas hábiles</p>
-          <Grafico
-            height={300}
-            data={[{
-              type: 'bar', x: ['≤ 8 HH', '8–16 HH', '16–24 HH', '> 24 HH'], y: rangos,
-              text: rangos.map((n) => (formalizadas ? `${Math.round((n / formalizadas) * 100)}%` : '')),
-              textposition: 'outside', marker: { color: [PALETA.verde, PALETA.cielo, PALETA.amarillo, PALETA.rojo] },
-            }]}
-            layout={{ yaxis: { title: { text: 'Solicitudes' } }, showlegend: false }}
-          />
-        </div>
-        <div className="tarjeta-seccion">
-          <h2>Por mes</h2>
-          <table>
-            <thead><tr><th>Mes</th><th>Creadas</th><th>Formalizadas</th><th>Lead Time prom.</th><th>% SLA</th></tr></thead>
-            <tbody>{serie.map((x) => (
-              <tr key={x.mes}>
-                <td>{etiquetaMes(x.mes)}</td><td>{fmtNum(x.creadas)}</td><td>{fmtNum(x.formalizadas)}</td>
-                <td>{fmtHH(Number.isFinite(x.prom) ? x.prom : null)}</td><td>{fmtPct(x.sla)}</td>
-              </tr>
-            ))}</tbody>
-          </table>
         </div>
       </div>
 
