@@ -169,17 +169,6 @@ export default function Comparativo() {
         <Kpi label={`Dentro del SLA (${SLA_HH} HH)`} value={fmtPct(total.sla)} tono="lima" />
       </div>
 
-      <div className="tarjetas-pais">
-        {porPais.map((p) => (
-          <div key={p.id} className="tarjeta-pais-tiempo" style={{ borderTopColor: COLOR_PAIS[p.id % COLOR_PAIS.length] }}>
-            <span className="pais-nombre">{p.nombre}</span>
-            <strong className={`pais-lt ${claseTiempo(p.prom)}`}>{fmtHH(p.prom)}</strong>
-            <span className="sub">Lead Time promedio · {fmtNum(p.formal)} formalizadas</span>
-            <span>{fmtPct(p.sla)} dentro de {SLA_HH} HH</span>
-          </div>
-        ))}
-      </div>
-
       <div className="tarjeta-seccion">
         <h2>Cumplimiento del SLA por país</h2>
         <p className="sub">Porcentaje de formalizadas dentro de {SLA_HH} HH. La línea punteada es la meta de 80%</p>
