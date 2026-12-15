@@ -92,6 +92,19 @@ export default function Comparativo() {
   }
   const porPais = idsPaises.map((id) => ({ id, nombre: nombrePais(id), ...agg(f.filter((x) => x.id_pais === id)) }))
   const total = agg(f)
+  // Comparación contra el periodo anterior: mismo número de meses, justo antes del periodo elegido
+  const nMes = meses.filter((m) => m >= mDesde && m <= mHasta).length
+  const mesesPrev = meses.filter((m) => m < mDesde).slice(-nMes)
+  const fPrev = filas.filter((x) => mesesPrev.includes(x.mes)
+    && (!tipo || unificarTipo(x.tipo_solicitud) === tipo)
+    && (!etapa || (x.etapa || 'SIN CATEGORIZAR') === etapa))
+  const totalPrev = agg(fPrev)
+  const deltaProm = Number.isFinite(total.prom) && Number.isFinite(totalPrev.prom) ? total.prom - totalPrev.prom : null
+  const textoDelta = deltaProm == null
+    ? 'sin periodo anterior con datos'
+    : Math.abs(deltaProm) < 1 / 60
+      ? 'igual que el periodo anterior'
+      : `${deltaProm < 0 ? '▼' : '▲'} ${fmtDHM(Math.abs(deltaProm))} ${deltaProm < 0 ? 'más rápido' : 'más lento'} que el periodo anterior`
   const nombres = porPais.map((p) => p.nombre)
   const colores = porPais.map((p) => COLOR_PAIS[p.id % COLOR_PAIS.length])
 
@@ -152,8 +165,33 @@ export default function Comparativo() {
       <div className="kpis">
         <Kpi label="Solicitudes creadas (todos)" value={fmtNum(total.creadas)} foot={`${fmtNum(total.formal)} formalizadas`} tono="navy" />
         <Kpi label="Conversión regional" value={fmtPct(total.conv)} tono="verde" relleno />
-        <Kpi label="Lead Time promedio de formalización" value={fmtHH(total.prom)} tono="cielo" />
+        <Kpi label="Lead Time promedio de formalización" value={fmtHH(total.prom)} foot={textoDelta} tono="cielo" />
         <Kpi label={`Dentro del SLA (${SLA_HH} HH)`} value={fmtPct(total.sla)} tono="lima" />
+      </div>
+
+      <div className="tarjetas-pais">
+        {porPais.map((p) => (
+          <div key={p.id} className="tarjeta-pais-tiempo" style={{ borderTopColor: COLOR_PAIS[p.id % COLOR_PAIS.length] }}>
+            <span className="pais-nombre">{p.nombre}</span>
+            <strong className={`pais-lt ${claseTiempo(p.prom)}`}>{fmtHH(p.prom)}</strong>
+            <span className="sub">Lead Time promedio · {fmtNum(p.formal)} formalizadas</span>
+            <span>{fmtPct(p.sla)} dentro de {SLA_HH} HH</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="tarjeta-seccion">
+        <h2>Cumplimiento del SLA por país</h2>
+        <p className="sub">Porcentaje de formalizadas dentro de {SLA_HH} HH. La línea punteada es la meta de 80%</p>
+        <Grafico
+          height={300}
+          data={[{
+            type: 'bar', x: nombres, y: porPais.map((p) => p.sla),
+            marker: { color: porPais.map((p) => (p.sla >= 0.8 ? PALETA.verde : p.sla >= 0.5 ? PALETA.amarillo : PALETA.rojo)) },
+            text: porPais.map((p) => fmtPct(p.sla)), textposition: 'outside',
+          }]}
+          layout={{ showlegend: false, yaxis: { tickformat: '.0%', range: [0, 1.15] }, shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 0.8, y1: 0.8, line: { color: PALETA.gris, dash: 'dash' } }] }}
+        />
       </div>
 
       <div className="tarjeta-seccion">
