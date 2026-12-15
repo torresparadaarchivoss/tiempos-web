@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { useContexto, mesDe, finDeMes } from '../lib/contexto'
-import { fmtDHM } from '../lib/duracion'
+import { fmtDHM, claseTiempo } from '../lib/duracion'
 import { listaTipos, unificarTipo, etiquetaResultado, listaEtapas } from '../lib/tipos'
 import { leerTodas } from '../lib/paginar'
 import { ymd } from '../lib/fechas'
@@ -163,7 +163,7 @@ export default function Comparativo() {
             <thead><tr><th>País</th><th>Creadas</th><th>Formalizadas</th><th>Conversión</th><th>Rechazo</th><th>Deserción</th><th>Lead Time prom.</th><th>% SLA</th></tr></thead>
             <tbody>{porPais.map((p) => (
               <tr key={p.id}><td><strong>{p.nombre}</strong></td><td>{fmtNum(p.creadas)}</td><td>{fmtNum(p.formal)}</td>
-                <td>{fmtPct(p.conv)}</td><td>{fmtPct(p.rech)}</td><td>{fmtPct(p.des)}</td><td>{fmtHH(p.prom)}</td><td>{fmtPct(p.sla)}</td></tr>
+                <td>{fmtPct(p.conv)}</td><td>{fmtPct(p.rech)}</td><td>{fmtPct(p.des)}</td><td className={claseTiempo(p.prom)}>{fmtHH(p.prom)}</td><td>{fmtPct(p.sla)}</td></tr>
             ))}</tbody>
           </table>
         </div>
