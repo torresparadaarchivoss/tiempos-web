@@ -105,6 +105,22 @@ export default function Comparativo() {
     : Math.abs(deltaProm) < 1 / 60
       ? 'igual que el periodo anterior'
       : `${deltaProm < 0 ? '▼' : '▲'} ${fmtDHM(Math.abs(deltaProm))} ${deltaProm < 0 ? 'más rápido' : 'más lento'} que el periodo anterior`
+  // Deltas de volumen, conversión y SLA contra el periodo anterior
+  const textoPct = (a: number, b: number) => (b ? `${a >= b ? '▲' : '▼'} ${Math.abs(((a - b) / b) * 100).toFixed(0)}% vs. periodo anterior` : 'sin periodo anterior con datos')
+  const textoPp = (a: number, b: number) => (Number.isFinite(a) && Number.isFinite(b)
+    ? `${a >= b ? '▲' : '▼'} ${Math.abs((a - b) * 100).toFixed(1)} pp vs. periodo anterior`
+    : 'sin periodo anterior con datos')
+  // Mismo periodo del año anterior: queda lista para cuando haya histórico cargado
+  const desplazarAnio = (m: string, n: number) => `${Number(m.slice(0, 4)) + n}${m.slice(4)}`
+  const mesesAnio = meses.filter((m) => m >= desplazarAnio(mDesde, -1) && m <= desplazarAnio(mHasta, -1))
+  const fAnio = filas.filter((x) => mesesAnio.includes(x.mes)
+    && (!tipo || unificarTipo(x.tipo_solicitud) === tipo)
+    && (!etapa || (x.etapa || 'SIN CATEGORIZAR') === etapa))
+  const totalAnio = agg(fAnio)
+  const dAnio = Number.isFinite(total.prom) && Number.isFinite(totalAnio.prom) ? total.prom - totalAnio.prom : null
+  const textoAnio = dAnio == null
+    ? 'sin histórico del año anterior aún'
+    : `${dAnio < 0 ? '▼' : '▲'} ${fmtDHM(Math.abs(dAnio))} vs. mismo periodo del año anterior`
   const nombres = porPais.map((p) => p.nombre)
   const colores = porPais.map((p) => COLOR_PAIS[p.id % COLOR_PAIS.length])
 
@@ -121,7 +137,9 @@ export default function Comparativo() {
   })
 
   // Tipo: promedio HH por tipo y país (mínimo 5 formalizadas)
-  const tiposF = listaTipos(f.map((x) => x.tipo_solicitud))
+  // Solo tipos con datos suficientes (MIN_N formalizadas) en algún país: lo demás no se grafica
+  const tiposF = listaTipos(f.map((x) => x.tipo_solicitud)).filter((t) => idsPaises.some((id) =>
+    agg(f.filter((r) => r.id_pais === id && unificarTipo(r.tipo_solicitud) === t)).formal >= MIN_N))
   const tipoTrazas = idsPaises.map((id) => {
     const y = tiposF.map((t) => {
       const rows = f.filter((r) => r.id_pais === id && unificarTipo(r.tipo_solicitud) === t)
@@ -163,24 +181,10 @@ export default function Comparativo() {
 
       <h2 className="seccion">Panorama</h2>
       <div className="kpis">
-        <Kpi label="Solicitudes creadas (todos)" value={fmtNum(total.creadas)} foot={`${fmtNum(total.formal)} formalizadas`} tono="navy" />
-        <Kpi label="Conversión regional" value={fmtPct(total.conv)} tono="verde" relleno />
-        <Kpi label="Lead Time promedio de formalización" value={fmtHH(total.prom)} foot={textoDelta} tono="cielo" />
-        <Kpi label={`Dentro del SLA (${SLA_HH} HH)`} value={fmtPct(total.sla)} tono="lima" />
-      </div>
-
-      <div className="tarjeta-seccion">
-        <h2>Cumplimiento del SLA por país</h2>
-        <p className="sub">Porcentaje de formalizadas dentro de {SLA_HH} HH. La línea punteada es la meta de 80%</p>
-        <Grafico
-          height={300}
-          data={[{
-            type: 'bar', x: nombres, y: porPais.map((p) => p.sla),
-            marker: { color: porPais.map((p) => (p.sla >= 0.8 ? PALETA.verde : p.sla >= 0.5 ? PALETA.amarillo : PALETA.rojo)) },
-            text: porPais.map((p) => fmtPct(p.sla)), textposition: 'outside',
-          }]}
-          layout={{ showlegend: false, yaxis: { tickformat: '.0%', range: [0, 1.15] }, shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 0.8, y1: 0.8, line: { color: PALETA.gris, dash: 'dash' } }] }}
-        />
+        <Kpi label="Solicitudes creadas (todos)" value={fmtNum(total.creadas)} foot={`${fmtNum(total.formal)} formalizadas · ${textoPct(total.creadas, totalPrev.creadas)}`} tono="navy" />
+        <Kpi label="Conversión regional" value={fmtPct(total.conv)} foot={textoPp(total.conv, totalPrev.conv)} tono="verde" relleno />
+        <Kpi label="Lead Time promedio de formalización" value={fmtHH(total.prom)} foot={`${textoDelta} · ${textoAnio}`} tono="cielo" />
+        <Kpi label={`Dentro del SLA (${SLA_HH} HH)`} value={fmtPct(total.sla)} foot={textoPp(total.sla, totalPrev.sla)} tono="lima" />
       </div>
 
       <div className="tarjeta-seccion">
@@ -208,6 +212,20 @@ export default function Comparativo() {
           <p className="sub">Participación de cada rango de horas hábiles por país</p>
           <Grafico height={320} data={rangosTrazas} layout={{ barmode: 'group', yaxis: { tickformat: '.0%' } }} />
         </div>
+      </div>
+
+      <div className="tarjeta-seccion">
+        <h2>Cumplimiento del SLA por país</h2>
+        <p className="sub">Porcentaje de formalizadas dentro de {SLA_HH} HH. La línea punteada es la meta de 80%</p>
+        <Grafico
+          height={300}
+          data={[{
+            type: 'bar', x: nombres, y: porPais.map((p) => p.sla),
+            marker: { color: porPais.map((p) => (p.sla >= 0.8 ? PALETA.verde : p.sla >= 0.5 ? PALETA.amarillo : PALETA.rojo)) },
+            text: porPais.map((p) => fmtPct(p.sla)), textposition: 'outside',
+          }]}
+          layout={{ showlegend: false, yaxis: { tickformat: '.0%', range: [0, 1.15] }, shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 0.8, y1: 0.8, line: { color: PALETA.gris, dash: 'dash' } }] }}
+        />
       </div>
 
       <div className="tarjeta-seccion">
