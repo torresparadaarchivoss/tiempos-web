@@ -157,6 +157,33 @@ export default function EquipoDac({ idPais, desde, hasta, parte, soloAnalistas, 
         })()}
       </div>
 
+      {tiempos && tiempos.cabeceras.length > 0 && (() => {
+        // Cascada: solo analistas DAC, suma en cada rango de 5 min (intervalo, no acumulado) y caída frente al rango anterior
+        const analistasDacNombres = new Set(dato.asesores.filter((a) => a.rol === 'DAC').map((a) => a.usuario))
+        const filasDac = tiempos.filas.filter((f) => analistasDacNombres.has(f.usuario))
+        const sumas = tiempos.cabeceras.map((_, i) => filasDac.reduce((a, f) => a + (f.valores[i] - (i > 0 ? f.valores[i - 1] : 0)), 0))
+        const masTotal = filasDac.reduce((a, f) => a + f.mas, 0)
+        const valores = [...sumas, masTotal]
+        const total = valores.reduce((a, v) => a + v, 0)
+        if (total === 0) return null
+        const etiquetas = tiempos.cabeceras.map((c, i) => `${i > 0 ? tiempos.cabeceras[i - 1] : 0}–${c} min`).concat([`+${tiempos.cabeceras[tiempos.cabeceras.length - 1]} min`])
+        const porcentaje = valores.map((v) => v / total)
+        const caida = valores.map((v, i) => (i === 0 || valores[i - 1] === 0 ? null : (v - valores[i - 1]) / valores[i - 1]))
+        const textos = porcentaje.map((p, i) => `${(p * 100).toFixed(1)}%${caida[i] == null ? '' : `<br>${caida[i]! > 0 ? '+' : ''}${(caida[i]! * 100).toFixed(0)}%`}`)
+        return (
+          <div className="tarjeta-seccion">
+            <h2>Cascada de solicitudes por rango de tiempo</h2>
+            <p className="sub">Porcentaje de solicitudes del equipo y DAC en cada rango de 5 minutos hábiles, de menor a mayor tiempo. La caída compara cada rango con el anterior</p>
+            <Grafico height={340} data={[{
+              type: 'bar', x: etiquetas, y: porcentaje, text: textos, textposition: 'outside', cliponaxis: false,
+              marker: { color: PALETA.verde },
+              customdata: valores, hovertemplate: '<b>%{x}</b><br>%{customdata} solicitudes (%{y:.1%})<extra></extra>',
+            }]}
+              layout={{ showlegend: false, yaxis: { title: { text: 'Porcentaje de solicitudes' }, tickformat: '.0%' }, xaxis: { tickangle: -35 }, margin: { t: 30 } }} />
+          </div>
+        )
+      })()}
+
       <div className="grid-dos">
       <div className="tarjeta-seccion">
         <h2>Lead time por analista y jefatura</h2>
