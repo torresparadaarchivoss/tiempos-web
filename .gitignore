@@ -9,6 +9,8 @@ Envir/
 
 # Secretos y claves (nunca al repo)
 .env.*.local
+.env*
+!.env.example
 *.pem
 *.key
 *.p12
