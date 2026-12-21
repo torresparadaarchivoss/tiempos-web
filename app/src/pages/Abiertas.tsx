@@ -5,6 +5,7 @@ import { useContexto } from '../lib/contexto'
 import { listaTipos, tiposConsulta, unificarTipo, etiquetaResultado, listaEtapas, etapaConsulta } from '../lib/tipos'
 import { leerTodas } from '../lib/paginar'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
+import FiltroFechas from '../components/FiltroFechas'
 
 // Abiertas y posibles errores. Cálculos en la base (funciones abiertas y abiertas_graficos).
 type Fila = {
@@ -101,8 +102,7 @@ export default function Abiertas() {
       <Cabecera kicker="Abiertas/En proceso" titulo="Solicitudes que esperan nuestro apoyo" sub="Solicitudes que siguen abiertas: en proceso, estancadas o en abandono (un solo estado). Las alertas señalan casos a revisar." pose="prestamito_senalando" />
 
       <div className="filtros-resumen">
-        <label>Desde<input type="date" lang="es-CR" value={desde} disabled={todo} onChange={(e) => e.target.value && setPeriodo({ desde: e.target.value, hasta })} /></label>
-        <label>Hasta<input type="date" lang="es-CR" value={hasta} disabled={todo} onChange={(e) => e.target.value && setPeriodo({ desde, hasta: e.target.value })} /></label>
+        <FiltroFechas desde={desde} hasta={hasta} disabled={todo} onChange={setPeriodo} />
         <label className="casilla"><input type="checkbox" checked={todo} onChange={(e) => setTodo(e.target.checked)} /> Todo el periodo cargado</label>
         <label>Tipo de solicitud<select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos</option>{tipos.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>Categorización<select value={etapa} onChange={(e) => setEtapa(e.target.value)}><option value="">Todas</option>{etapas.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>

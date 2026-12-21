@@ -5,6 +5,7 @@ import { fmtDHM } from '../lib/duracion'
 import { listaTipos, tiposConsulta, etiquetaResultado, listaEtapas, etapaConsulta } from '../lib/tipos'
 import { leerTodas } from '../lib/paginar'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
+import FiltroFechas from '../components/FiltroFechas'
 import LeadTimeMes from '../components/LeadTimeMes'
 
 // Hallazgos: qué explica el Lead Time de formalización. Cálculos en la base
@@ -166,8 +167,7 @@ export default function Hallazgos() {
       <Cabecera kicker="Hallazgos" titulo="¿Qué acelera y qué frena una formalización?" sub="Qué explica el Lead Time de formalización, por tipo, canal, franja horaria y retrocesos." pose="prestamito_pensando" />
 
       <div className="filtros-resumen">
-        <label>Desde<input type="date" lang="es-CR" value={desde} onChange={(e) => e.target.value && setPeriodo({ desde: e.target.value, hasta })} /></label>
-        <label>Hasta<input type="date" lang="es-CR" value={hasta} onChange={(e) => e.target.value && setPeriodo({ desde, hasta: e.target.value })} /></label>
+        <FiltroFechas desde={desde} hasta={hasta} onChange={setPeriodo} />
         <label>Tipo de solicitud<select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos</option>{tipos.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>Categorización<select value={etapa} onChange={(e) => setEtapa(e.target.value)}><option value="">Todas</option>{etapas.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>Canal<select value={canal} onChange={(e) => setCanal(e.target.value)}><option value="">Todos</option>{canales.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
