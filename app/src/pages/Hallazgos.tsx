@@ -81,6 +81,7 @@ export default function Hallazgos() {
   const [canales, setCanales] = useState<string[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [verTodasReglas, setVerTodasReglas] = useState(false)
 
   useEffect(() => {
     let vivo = true
@@ -139,6 +140,19 @@ export default function Hallazgos() {
   }, [pais.id_pais, desde, hasta, tipo, etapa, canal, resultado, dimension, sla])
 
   if (error) return <p className="error">{error}</p>
+
+  // Barras de reglas: las menores se agrupan en "Otros" salvo que se pida ver todas
+  const LIMITE_REGLAS = 8
+  const reglasOrden = rechazos?.por_regla ?? []
+  const reglasBarras = verTodasReglas || reglasOrden.length <= LIMITE_REGLAS
+    ? reglasOrden
+    : [
+        ...reglasOrden.slice(0, LIMITE_REGLAS),
+        {
+          regla: `Otros (${reglasOrden.length - LIMITE_REGLAS} reglas)`,
+          solicitudes: reglasOrden.slice(LIMITE_REGLAS).reduce((s, r) => s + r.solicitudes, 0),
+        },
+      ]
 
   const tipoMasLento = dato?.tipo?.[0]
   const tendMeses = [...new Set(dato?.tendencia?.map((t) => t.mes) ?? [])].sort()
@@ -206,6 +220,41 @@ export default function Hallazgos() {
               <p className="sub">Lead Time mediano de formalización y % dentro del SLA (grupos con {MIN_N}+ formalizadas)</p>
               {dato.canal?.length ? <Barras items={dato.canal} sla={sla} /> : <p className="sub">Faltan datos para comparar.</p>}
             </div>
+          </div>
+
+          <div className="tarjeta-seccion">
+            <h2>Rechazos del periodo</h2>
+            {pais.nombre !== 'Panamá' ? (
+              <p className="sub">Pendiente: los rechazos por regla de {pais.nombre} se están consolidando.</p>
+            ) : !rechazos ? (
+              <p className="sub">Cargando rechazos de Panamá…</p>
+            ) : rechazos.total === 0 ? (
+              <p className="sub">Sin rechazos en el periodo.</p>
+            ) : (
+              <>
+                <p className="sub">{nf(rechazos.total)} solicitudes rechazadas en el periodo</p>
+                <h3>Rechazos por día</h3>
+                <Grafico height={280} data={[{
+                  type: 'scatter', mode: 'lines+markers+text', fill: 'tozeroy', name: 'Rechazos',
+                  x: rechazos.por_dia.map((d) => d.dia), y: rechazos.por_dia.map((d) => d.solicitudes),
+                  text: rechazos.por_dia.map((d) => String(d.solicitudes)), textposition: 'top center',
+                  line: { color: PALETA.rojo, width: 2 }, marker: { color: PALETA.rojo },
+                  fillcolor: 'rgba(238,35,46,0.18)',
+                }]} layout={{ margin: { t: 20, r: 10, b: 40, l: 50 }, yaxis: { title: 'Solicitudes', rangemode: 'tozero' }, showlegend: false }} />
+                <h3>Motivos por regla (Regla_Nombre)</h3>
+                {rechazos.por_regla.length > LIMITE_REGLAS && (
+                  <button type="button" className="pestana" onClick={() => setVerTodasReglas((v) => !v)}>
+                    {verTodasReglas ? `Agrupar menores en Otros` : `Mostrar todas (${rechazos.por_regla.length})`}
+                  </button>
+                )}
+                <Grafico height={Math.max(260, reglasBarras.length * 32)} data={[{
+                  type: 'bar', orientation: 'h', name: 'Solicitudes',
+                  y: reglasBarras.map((r) => r.regla), x: reglasBarras.map((r) => r.solicitudes),
+                  text: reglasBarras.map((r) => String(r.solicitudes)), textposition: 'outside',
+                  marker: { color: PALETA.verde },
+                }]} layout={{ margin: { t: 10, r: 40, b: 40, l: 260 }, yaxis: { autorange: 'reversed' }, xaxis: { title: 'Solicitudes' } }} />
+              </>
+            )}
           </div>
 
           <div className="grid-dos">
@@ -288,33 +337,6 @@ export default function Hallazgos() {
                 </table>
               ) : <p className="sub">¡Cero retrocesos en el periodo!</p>}
             </div>
-          </div>
-
-          <div className="tarjeta-seccion">
-              <h2>Rechazos del periodo</h2>
-              {pais.nombre !== 'Panamá' ? (
-                <p className="sub">Pendiente: los rechazos por regla de {pais.nombre} se están consolidando.</p>
-              ) : !rechazos ? (
-                <p className="sub">Cargando rechazos de Panamá…</p>
-              ) : rechazos.total === 0 ? (
-                <p className="sub">Sin rechazos en el periodo.</p>
-              ) : (
-                <>
-                  <p className="sub">{nf(rechazos.total)} solicitudes rechazadas en el periodo</p>
-                  <h3>Rechazos por día</h3>
-                  <Grafico height={260} data={[{
-                    type: 'scatter', mode: 'lines+markers', name: 'Rechazos',
-                    x: rechazos.por_dia.map((d) => d.dia), y: rechazos.por_dia.map((d) => d.solicitudes),
-                    line: { color: PALETA.rojo }, marker: { color: PALETA.rojo },
-                  }]} layout={{ margin: { t: 10, r: 10, b: 40, l: 50 }, yaxis: { title: 'Solicitudes' } }} />
-                  <h3>Motivos por regla (Regla_Nombre)</h3>
-                  <Grafico height={Math.max(260, rechazos.por_regla.length * 28)} data={[{
-                    type: 'bar', orientation: 'h', name: 'Solicitudes',
-                    y: rechazos.por_regla.map((r) => r.regla), x: rechazos.por_regla.map((r) => r.solicitudes),
-                    marker: { color: PALETA.verde },
-                  }]} layout={{ margin: { t: 10, r: 20, b: 40, l: 260 }, yaxis: { autorange: 'reversed' }, xaxis: { title: 'Solicitudes' } }} />
-                </>
-              )}
           </div>
 
           <div className="tarjeta-seccion">
