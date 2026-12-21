@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { DayPicker, type DateRange } from 'react-day-picker'
+import { es } from 'react-day-picker/locale'
+import 'react-day-picker/style.css'
 
-// Filtro de periodo compacto: un solo bloque con modo "Rango" (desde–hasta) o "Un día".
-// Mantiene desde/hasta como siempre; en modo "Un día" ambos valen la misma fecha.
+// Un solo selector de calendario: un clic elige un día, dos clics eligen un rango.
+// Desde y hasta siguen siendo aaaa-mm-dd; un día es desde === hasta.
 type Props = {
   desde: string
   hasta: string
@@ -9,28 +12,65 @@ type Props = {
   disabled?: boolean
 }
 
-export default function FiltroFechas({ desde, hasta, onChange, disabled = false }: Props) {
-  const [modo, setModo] = useState<'rango' | 'dia'>(desde === hasta ? 'dia' : 'rango')
+const aDate = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
 
-  const cambiarModo = (m: 'rango' | 'dia') => {
-    setModo(m)
-    if (m === 'dia') onChange({ desde, hasta: desde })
+const aIso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+const corto = (iso: string) =>
+  aDate(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })
+
+export default function FiltroFechas({ desde, hasta, onChange, disabled = false }: Props) {
+  const [abierto, setAbierto] = useState(false)
+  const caja = useRef<HTMLDivElement>(null)
+
+  // Cierra al hacer clic afuera
+  useEffect(() => {
+    if (!abierto) return
+    const fuera = (e: MouseEvent) => {
+      if (caja.current && !caja.current.contains(e.target as Node)) setAbierto(false)
+    }
+    document.addEventListener('mousedown', fuera)
+    return () => document.removeEventListener('mousedown', fuera)
+  }, [abierto])
+
+  const seleccion: DateRange = { from: aDate(desde), to: aDate(hasta) }
+
+  const elegir = (r: DateRange | undefined) => {
+    if (!r?.from) return
+    const ini = aIso(r.from)
+    const fin = aIso(r.to ?? r.from)
+    onChange({ desde: ini, hasta: fin })
   }
 
+  const etiqueta = desde === hasta ? corto(desde) : `${corto(desde)} – ${corto(hasta)}`
+
   return (
-    <div className="filtro-fechas">
-      <div className="filtro-fechas-modo" role="group" aria-label="Modo de fecha">
-        <button type="button" className={modo === 'rango' ? 'activo' : ''} onClick={() => cambiarModo('rango')} disabled={disabled}>Rango</button>
-        <button type="button" className={modo === 'dia' ? 'activo' : ''} onClick={() => cambiarModo('dia')} disabled={disabled}>Un día</button>
-      </div>
-      {modo === 'rango' ? (
-        <div className="filtro-fechas-campos">
-          <label>Desde<input type="date" lang="es-CR" value={desde} disabled={disabled} onChange={(e) => e.target.value && onChange({ desde: e.target.value, hasta: e.target.value > hasta ? e.target.value : hasta })} /></label>
-          <label>Hasta<input type="date" lang="es-CR" value={hasta} disabled={disabled} onChange={(e) => e.target.value && onChange({ desde: e.target.value < desde ? e.target.value : desde, hasta: e.target.value })} /></label>
-        </div>
-      ) : (
-        <div className="filtro-fechas-campos">
-          <label>Fecha<input type="date" lang="es-CR" value={desde} disabled={disabled} onChange={(e) => e.target.value && onChange({ desde: e.target.value, hasta: e.target.value })} /></label>
+    <div className="filtro-fechas" ref={caja}>
+      <span className="filtro-fechas-titulo">Periodo</span>
+      <button
+        type="button"
+        className="filtro-fechas-boton"
+        disabled={disabled}
+        aria-expanded={abierto}
+        onClick={() => setAbierto((v) => !v)}
+      >
+        📅 {etiqueta}
+      </button>
+      {abierto && !disabled && (
+        <div className="filtro-fechas-pop">
+          <DayPicker
+            mode="range"
+            selected={seleccion}
+            onSelect={elegir}
+            defaultMonth={aDate(hasta)}
+            locale={es}
+            showOutsideDays
+          />
+          <p className="filtro-fechas-ayuda">Un clic = un día · dos clics = rango</p>
         </div>
       )}
     </div>

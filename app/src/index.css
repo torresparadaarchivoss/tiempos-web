@@ -92,13 +92,13 @@ label { display: block; font-weight: 600; margin-bottom: .9rem; color: var(--nav
 .kpi small { color: var(--gris); font-size: .78rem; }
 input[type="date"], input[type="text"] { font: inherit; padding: .5rem .6rem; border: 1px solid var(--borde); border-radius: 8px; background: #fff; margin-top: .25rem; width: 100%; }
 
-/* Filtro de fechas compacto: modo Rango / Un día en un solo bloque */
-.filtro-fechas { display: flex; flex-direction: column; gap: .3rem; font-weight: 700; font-size: .85rem; color: var(--navy); min-width: 240px; }
-.filtro-fechas-modo { display: inline-flex; border: 1px solid var(--borde); border-radius: 8px; overflow: hidden; align-self: flex-start; }
-.filtro-fechas-modo button { background: #fff; color: var(--navy); border: 0; border-radius: 0; padding: .3rem .7rem; font-size: .8rem; }
-.filtro-fechas-modo button.activo { background: var(--navy); color: #fff; }
-.filtro-fechas-campos { display: flex; gap: .5rem; }
-.filtro-fechas-campos label { flex: 1; }
+/* Filtro de fechas: un solo selector de calendario (un día o rango) */
+.filtro-fechas { position: relative; display: flex; flex-direction: column; gap: .25rem; font-weight: 700; font-size: .85rem; color: var(--navy); min-width: 220px; }
+.filtro-fechas-boton { font: inherit; text-align: left; background: #fff; color: var(--navy); border: 1px solid var(--borde); border-radius: 8px; padding: .5rem .6rem; margin-top: .25rem; }
+.filtro-fechas-boton:hover { background: #eef1f6; }
+.filtro-fechas-boton:disabled { opacity: .5; }
+.filtro-fechas-pop { position: absolute; top: 100%; left: 0; z-index: 40; margin-top: .35rem; background: #fff; border: 1px solid var(--borde); border-radius: 12px; box-shadow: 0 8px 24px rgba(6,37,91,.18); padding: .5rem; }
+.filtro-fechas-ayuda { margin: .2rem .3rem .1rem; font-size: .72rem; color: var(--gris); font-weight: 600; }
 
 /* Preguntas y respuestas */
 .preguntas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: .8rem; }

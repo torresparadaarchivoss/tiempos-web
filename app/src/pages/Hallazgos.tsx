@@ -26,7 +26,8 @@ type Distribucion = {
   n_sin: number; n_con: number; med_sin: number | null; med_con: number | null
 }
 type Pendientes = { veces: number; solicitudes_con: number; solicitudes_total: number }
-type Motivos = { rechazadas: number; con_motivo: number; motivos: { motivo: string; solicitudes: number }[] }
+// Rechazos de Panamá por día y por Regla_Nombre (rechazos_serie). Otros países: pendiente de consolidar.
+type Rechazos = { total: number; por_dia: { dia: string; solicitudes: number }[]; por_regla: { regla: string; solicitudes: number }[] }
 type LeadTime = { n: number; promedio: number | null; mediana: number | null }
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
@@ -72,7 +73,7 @@ export default function Hallazgos() {
   const [dato, setDato] = useState<Dato | null>(null)
   const [dist, setDist] = useState<Distribucion | null>(null)
   const [pend, setPend] = useState<Pendientes | null>(null)
-  const [motivos, setMotivos] = useState<Motivos | null>(null)
+  const [rechazos, setRechazos] = useState<Rechazos | null>(null)
   const [ltCur, setLtCur] = useState<LeadTime | null>(null)
   const [ltPrev, setLtPrev] = useState<LeadTime | null>(null)
   const [tipos, setTipos] = useState<string[]>([])
@@ -117,7 +118,10 @@ export default function Hallazgos() {
       sb.rpc('insights', { ...args, p_dimension: dimension, p_sla: sla }),
       sb.rpc('insights_distribucion', args),
       sb.rpc('pendientes_generados', { ...base, p_resultados: null }),   // todas las solicitudes del periodo
-      sb.rpc('motivos_rechazo', { p_pais: base.p_pais, p_desde: desde, p_hasta: hasta, p_tipos: base.p_tipos, p_etapas: base.p_etapas, p_canales: base.p_canales }),
+      // Solo Panamá tiene datos de rechazo por regla por ahora
+      pais.nombre === 'Panamá'
+        ? sb.rpc('rechazos_serie', { p_pais: pais.id_pais, p_desde: desde, p_hasta: hasta })
+        : Promise.resolve({ data: null, error: null }),
       sb.rpc('lead_time_periodo', { ...ltArgs, p_desde: desde, p_hasta: hasta }),
       sb.rpc('lead_time_periodo', { ...ltArgs, p_desde: prevDesde, p_hasta: prevHasta }),
     ]).then(([r1, r2, r3, r4, r5, r6]) => {
@@ -126,7 +130,7 @@ export default function Hallazgos() {
       else setDato(r1.data as Dato)
       setDist(r2.error ? null : (r2.data as Distribucion))
       setPend(r3.error ? null : (r3.data as Pendientes))
-      setMotivos(r4.error ? null : (r4.data as Motivos))
+      setRechazos(r4.error || !r4.data ? null : (r4.data as Rechazos))
       setLtCur(r5.error ? null : (r5.data as LeadTime))
       setLtPrev(r6.error ? null : (r6.data as LeadTime))
       setCargando(false)
@@ -287,27 +291,30 @@ export default function Hallazgos() {
           </div>
 
           <div className="tarjeta-seccion">
-              <h2>Motivos de rechazo más frecuentes</h2>
-              <p className="sub">
-                {motivos && motivos.rechazadas
-                  ? `${nf(motivos.con_motivo)} de ${nf(motivos.rechazadas)} solicitudes rechazadas tienen motivo registrado`
-                  : 'Solicitudes rechazadas del periodo'}
-              </p>
-              {motivos?.motivos.length ? (
-                <table>
-                  <thead><tr><th>Motivo</th><th>Solicitudes</th><th>% de rechazadas</th></tr></thead>
-                  <tbody>{motivos.motivos.map((m) => {
-                    const max = Math.max(...motivos.motivos.map((x) => x.solicitudes), 1)
-                    return (
-                      <tr key={m.motivo}>
-                        <td>{m.motivo}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}><span className="barra-mini" style={{ width: `${(m.solicitudes / max) * 100}px` }} /> {nf(m.solicitudes)}</td>
-                        <td>{fmtPct(m.solicitudes / motivos.rechazadas)}</td>
-                      </tr>
-                    )
-                  })}</tbody>
-                </table>
-              ) : <p className="sub">Sin motivos registrados en el periodo.</p>}
+              <h2>Rechazos del periodo</h2>
+              {pais.nombre !== 'Panamá' ? (
+                <p className="sub">Pendiente: los rechazos por regla de {pais.nombre} se están consolidando.</p>
+              ) : !rechazos ? (
+                <p className="sub">Cargando rechazos de Panamá…</p>
+              ) : rechazos.total === 0 ? (
+                <p className="sub">Sin rechazos en el periodo.</p>
+              ) : (
+                <>
+                  <p className="sub">{nf(rechazos.total)} solicitudes rechazadas en el periodo</p>
+                  <h3>Rechazos por día</h3>
+                  <Grafico height={260} data={[{
+                    type: 'scatter', mode: 'lines+markers', name: 'Rechazos',
+                    x: rechazos.por_dia.map((d) => d.dia), y: rechazos.por_dia.map((d) => d.solicitudes),
+                    line: { color: PALETA.rojo }, marker: { color: PALETA.rojo },
+                  }]} layout={{ margin: { t: 10, r: 10, b: 40, l: 50 }, yaxis: { title: 'Solicitudes' } }} />
+                  <h3>Motivos por regla (Regla_Nombre)</h3>
+                  <Grafico height={Math.max(260, rechazos.por_regla.length * 28)} data={[{
+                    type: 'bar', orientation: 'h', name: 'Solicitudes',
+                    y: rechazos.por_regla.map((r) => r.regla), x: rechazos.por_regla.map((r) => r.solicitudes),
+                    marker: { color: PALETA.verde },
+                  }]} layout={{ margin: { t: 10, r: 20, b: 40, l: 260 }, yaxis: { autorange: 'reversed' }, xaxis: { title: 'Solicitudes' } }} />
+                </>
+              )}
           </div>
 
           <div className="tarjeta-seccion">
