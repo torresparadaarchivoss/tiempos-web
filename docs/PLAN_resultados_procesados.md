@@ -7,7 +7,7 @@
 - **Timeouts:** el rol `authenticated` corta a los 8 s. El `set statement_timeout = '90s'` de las funciones no alarga ese límite (el reloj arranca con el valor del rol). `equipo` y `equipo_dac` tardaban 45 a 83 s.
 - **Histórico:** `refrescar_resumen` borraba todo `resumen_mensual` del país; cuando un mes salía de la ventana, se perdía su resumen.
 
-## Fase 1: migraciones 0041 a 0043 (escritas; se aplican con aprobación del usuario)
+## Fase 1: migraciones 0041 a 0043 — APLICADAS 2026-12-26 (base 422 → 153 MB; equipo_dac del mes 14 s CR, 6 s NI)
 | Migración | Qué hace | Efecto esperado |
 |---|---|---|
 | 0041 | Borra el índice sin uso; `aplicar_ventana` solo actualiza filas que cambiaron | -52 MB al instante; la base deja de inflarse |
