@@ -6,6 +6,7 @@ import { listaTipos, tiposConsulta, etiquetaResultado, listaEtapas, etapaConsult
 import { leerTodas } from '../lib/paginar'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
 import FiltroFechas from '../components/FiltroFechas'
+import AvisoDetalle from '../components/AvisoDetalle'
 import LeadTimeMes from '../components/LeadTimeMes'
 
 // Hallazgos: qué explica el Lead Time de formalización. Cálculos en la base
@@ -64,8 +65,8 @@ function Barras({ items, sla }: { items: Grupo[]; sla: number }) {
 }
 
 export default function Hallazgos() {
-  const { pais, sla, resultado, periodo, setPeriodo } = useContexto()
-  const { desde, hasta } = periodo
+  const { pais, sla, resultado, periodo, setPeriodo, periodoDetalle, detalleDesde } = useContexto()
+  const { desde, hasta } = periodoDetalle  // recortado al detalle que hay (ver AvisoDetalle)
   const [tipo, setTipo] = useState('')
   const [etapa, setEtapa] = useState('')
   const [canal, setCanal] = useState('')
@@ -185,7 +186,8 @@ export default function Hallazgos() {
       <Cabecera kicker="Hallazgos" titulo="¿Qué acelera y qué frena una formalización?" sub="Qué explica el Lead Time de formalización, por tipo, canal, franja horaria y retrocesos." pose="prestamito_pensando" />
 
       <div className="filtros-resumen">
-        <FiltroFechas desde={desde} hasta={hasta} onChange={setPeriodo} />
+        <FiltroFechas desde={desde} hasta={hasta} onChange={setPeriodo} minimo={detalleDesde} />
+        <AvisoDetalle periodo={periodo} detalleDesde={detalleDesde} />
         <label>Tipo de solicitud<select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos</option>{tipos.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>Categorización<select value={etapa} onChange={(e) => setEtapa(e.target.value)}><option value="">Todas</option>{etapas.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>Canal<select value={canal} onChange={(e) => setCanal(e.target.value)}><option value="">Todos</option>{canales.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>

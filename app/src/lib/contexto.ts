@@ -10,6 +10,10 @@ export type Contexto = {
   resultado: 'EXITOSA' | 'TODOS'
   periodo: Periodo
   setPeriodo: (p: Periodo) => void
+  // Periodo recortado al detalle por solicitud que hay en la base (mes en curso y anterior). Lo usan Equipo, Cuellos,
+  // Hallazgos y Abiertas; Resumen y Comparativo usan periodo (todo el año, de resumen_mensual).
+  periodoDetalle: Periodo
+  detalleDesde: string | null
 }
 
 export const useContexto = () => useOutletContext<Contexto>()

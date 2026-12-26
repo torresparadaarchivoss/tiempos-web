@@ -201,3 +201,4 @@ input[type="date"], input[type="text"] { font: inherit; padding: .5rem .6rem; bo
 .fila-sel td { background: #eef6ec; }
 
 .error-detalle { white-space: pre-wrap; text-align: left; background: #fff; border: 1px solid var(--borde); border-radius: 8px; padding: .8rem; color: #8a1d24; }
+.aviso-detalle { flex-basis: 100%; margin: .5rem 0 0; padding: .55rem .75rem; border-radius: 8px; background: #fff7e0; color: var(--navy); border: 1px solid #f2c20c; font-size: .9rem; }

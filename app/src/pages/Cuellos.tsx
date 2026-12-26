@@ -6,6 +6,7 @@ import { leerTodas } from '../lib/paginar'
 import { fmtDHM } from '../lib/duracion'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
 import FiltroFechas from '../components/FiltroFechas'
+import AvisoDetalle from '../components/AvisoDetalle'
 
 // Cuellos y reprocesos. Cálculos en la base (función cuellos).
 type Estado = { estado: string; solicitudes: number; mediana: number; p90: number; horas: number; share: number }
@@ -24,8 +25,8 @@ const fmtNum = (n: number) => n.toLocaleString('es-CR')
 const fmtH = (h: number | null | undefined) => fmtDHM(h)
 
 export default function Cuellos() {
-  const { pais, resultado, periodo, setPeriodo } = useContexto()
-  const { desde, hasta } = periodo
+  const { pais, resultado, periodo, setPeriodo, periodoDetalle, detalleDesde } = useContexto()
+  const { desde, hasta } = periodoDetalle  // recortado al detalle que hay (ver AvisoDetalle)
   const [tipo, setTipo] = useState('')
   const [etapa, setEtapa] = useState('')
   const [canal, setCanal] = useState('')
@@ -107,7 +108,8 @@ export default function Cuellos() {
       <Cabecera kicker="Cuellos y reprocesos" titulo="Dónde se nos va el tiempo (y cómo recuperarlo)" sub="En qué estados se va el Lead Time de formalización. Los estados posteriores a aprobado informa quedan fuera del análisis." pose="prestamito_estrategia" />
 
       <div className="filtros-resumen">
-        <FiltroFechas desde={desde} hasta={hasta} onChange={setPeriodo} />
+        <FiltroFechas desde={desde} hasta={hasta} onChange={setPeriodo} minimo={detalleDesde} />
+        <AvisoDetalle periodo={periodo} detalleDesde={detalleDesde} />
         <label>Tipo de solicitud<select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos</option>{tipos.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>Categorización<select value={etapa} onChange={(e) => setEtapa(e.target.value)}><option value="">Todas</option>{etapas.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>Canal<select value={canal} onChange={(e) => setCanal(e.target.value)}><option value="">Todos</option>{canales.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>

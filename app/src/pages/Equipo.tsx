@@ -6,6 +6,7 @@ import { listaTipos, tiposConsulta, listaEtapas, etapaConsulta } from '../lib/ti
 import { leerTodas } from '../lib/paginar'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
 import FiltroFechas from '../components/FiltroFechas'
+import AvisoDetalle from '../components/AvisoDetalle'
 import EquipoDac from '../components/EquipoDac'
 
 // Equipo y DAC. Cálculos en la base (función equipo).
@@ -40,8 +41,8 @@ const FILAS_COMP: [string, (c: Comp) => number | null, (v: number) => string, bo
 ]
 
 export default function Equipo() {
-  const { pais, rolesDac, periodo, setPeriodo } = useContexto()
-  const { desde, hasta } = periodo
+  const { pais, rolesDac, periodo, setPeriodo, periodoDetalle, detalleDesde } = useContexto()
+  const { desde, hasta } = periodoDetalle  // recortado al detalle que hay (ver AvisoDetalle)
   const [tipo, setTipo] = useState('')
   const [etapa, setEtapa] = useState('')
   const [canal, setCanal] = useState('')
@@ -124,7 +125,8 @@ export default function Equipo() {
       <Cabecera kicker="Equipo y DAC" titulo="El equipo que hace posible cada formalización" sub={`Periodo del ${fechaEs(desde)} al ${fechaEs(hasta)}. Productividad por persona y gestión DAC; excluye usuarios inactivos y los estados posteriores a aprobado informa.`} pose="prestamito_equipo_celebrando" />
 
       <div className="filtros-resumen">
-        <FiltroFechas desde={desde} hasta={hasta} onChange={setPeriodo} />
+        <FiltroFechas desde={desde} hasta={hasta} onChange={setPeriodo} minimo={detalleDesde} />
+        <AvisoDetalle periodo={periodo} detalleDesde={detalleDesde} />
         <label>Tipo de solicitud<select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos</option>{tipos.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>Categorización<select value={etapa} onChange={(e) => setEtapa(e.target.value)}><option value="">Todas</option>{etapas.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>Canal<select value={canal} onChange={(e) => setCanal(e.target.value)}><option value="">Todos</option>{canales.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>

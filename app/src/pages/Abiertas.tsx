@@ -6,6 +6,7 @@ import { listaTipos, tiposConsulta, unificarTipo, etiquetaResultado, listaEtapas
 import { leerTodas } from '../lib/paginar'
 import { Cabecera, Kpi, Grafico, PALETA } from '../components/ui'
 import FiltroFechas from '../components/FiltroFechas'
+import AvisoDetalle from '../components/AvisoDetalle'
 
 // Abiertas y posibles errores. Cálculos en la base (funciones abiertas y abiertas_graficos).
 type Fila = {
@@ -26,8 +27,8 @@ const RES_COLOR: Record<string, string> = { EN_PROCESO: PALETA.cielo, ESTANCADA:
 const fmtFecha = (s: string) => (s ? new Date(s).toLocaleString('es-CR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
 
 export default function Abiertas() {
-  const { pais, sla, periodo, setPeriodo } = useContexto()
-  const { desde, hasta } = periodo
+  const { pais, sla, periodo, setPeriodo, periodoDetalle, detalleDesde } = useContexto()
+  const { desde, hasta } = periodoDetalle  // recortado al detalle que hay (ver AvisoDetalle)
   const navigate = useNavigate()
   const [todo, setTodo] = useState(false)
   const [tipo, setTipo] = useState('')
@@ -102,7 +103,8 @@ export default function Abiertas() {
       <Cabecera kicker="Abiertas/En proceso" titulo="Solicitudes que esperan nuestro apoyo" sub="Solicitudes que siguen abiertas: en proceso, estancadas o en abandono (un solo estado). Las alertas señalan casos a revisar." pose="prestamito_senalando" />
 
       <div className="filtros-resumen">
-        <FiltroFechas desde={desde} hasta={hasta} disabled={todo} onChange={setPeriodo} />
+        <FiltroFechas desde={desde} hasta={hasta} disabled={todo} onChange={setPeriodo} minimo={detalleDesde} />
+        <AvisoDetalle periodo={periodo} detalleDesde={detalleDesde} />
         <label className="casilla"><input type="checkbox" checked={todo} onChange={(e) => setTodo(e.target.checked)} /> Todo el periodo cargado</label>
         <label>Tipo de solicitud<select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos</option>{tipos.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>Categorización<select value={etapa} onChange={(e) => setEtapa(e.target.value)}><option value="">Todas</option>{etapas.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>

@@ -57,6 +57,23 @@ export default function Layout() {
     return () => { vivo = false }
   }, [paisId])
 
+  // Desde cuándo hay detalle por solicitud en el país (migración 0047): el periodo de las páginas de detalle se recorta ahí.
+  const [detalle, setDetalle] = useState<{ pais: number; desde: string | null } | null>(null)
+  useEffect(() => {
+    if (paisId == null) return
+    let vivo = true
+    sb.rpc('detalle_desde', { p_pais: paisId }).then(({ data, error }) => {
+      if (vivo) setDetalle({ pais: paisId, desde: !error && typeof data === 'string' ? data : null })
+    })
+    return () => { vivo = false }
+  }, [paisId])
+  // Hasta saber desde cuándo hay detalle no se muestra la página: así nunca pide fechas sin detalle.
+  const detalleListo = detalle?.pais === paisId
+  const detalleDesde = detalleListo ? detalle!.desde : null
+  const periodoDetalle: Periodo = detalleDesde && periodo.desde < detalleDesde
+    ? { desde: detalleDesde, hasta: periodo.hasta < detalleDesde ? detalleDesde : periodo.hasta }
+    : periodo
+
   return (
     <div className="app">
       <aside className="menu">
@@ -107,8 +124,10 @@ export default function Layout() {
             <h1>Sin países asignados</h1>
             <p>Tu cuenta todavía no tiene acceso a ningún país. Pedí a un administrador que te lo asigne.</p>
           </div>
+        ) : !detalleListo ? (
+          <p className="vacio">Cargando…</p>
         ) : (
-          <Outlet context={{ pais, sla: params.sla, rolesDac: params.rolesDac, resultado, periodo, setPeriodo }} />
+          <Outlet context={{ pais, sla: params.sla, rolesDac: params.rolesDac, resultado, periodo, setPeriodo, periodoDetalle, detalleDesde }} />
         )}
       </main>
     </div>

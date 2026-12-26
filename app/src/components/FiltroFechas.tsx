@@ -11,6 +11,7 @@ type Props = {
   hasta: string
   onChange: (p: { desde: string; hasta: string }) => void
   disabled?: boolean
+  minimo?: string | null  // primer día con detalle por solicitud (páginas de detalle); antes no se puede elegir
 }
 
 const aDate = (iso: string) => {
@@ -24,7 +25,7 @@ const aIso = (d: Date) =>
 const corto = (iso: string) =>
   aDate(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })
 
-export default function FiltroFechas({ desde, hasta, onChange, disabled = false }: Props) {
+export default function FiltroFechas({ desde, hasta, onChange, disabled = false, minimo = null }: Props) {
   const [abierto, setAbierto] = useState(false)
   const caja = useRef<HTMLDivElement>(null)
 
@@ -56,7 +57,7 @@ export default function FiltroFechas({ desde, hasta, onChange, disabled = false 
     const iso = `${actual.desde.slice(0, 4)}-${String(i + 1).padStart(2, '0')}-01`
     const p = iso === actual.desde ? actual : mesCompleto(iso)
     return { ...p, nombre: aDate(iso).toLocaleDateString('es', { month: 'long' }) }
-  }).reverse()
+  }).filter((m) => !minimo || m.hasta >= minimo).reverse()
   const mesElegido = meses.find((m) => m.desde === desde && m.hasta === hasta)?.desde ?? ''
 
   return (
@@ -83,10 +84,11 @@ export default function FiltroFechas({ desde, hasta, onChange, disabled = false 
             selected={seleccion}
             onSelect={elegir}
             defaultMonth={aDate(hasta)}
+            disabled={minimo ? { before: aDate(minimo) } : undefined}
             locale={es}
             showOutsideDays
           />
-          <p className="filtro-fechas-ayuda">Un clic = un día · dos clics = rango. Meses anteriores al anterior: elegilos en «Mes» (están ya calculados).</p>
+          <p className="filtro-fechas-ayuda">Un clic = un día · dos clics = rango.{minimo ? ' Para meses anteriores: Resumen y Comparativo.' : ''}</p>
         </div>
       )}
     </div>
