@@ -77,6 +77,7 @@ export default function FiltroFechas({ desde, hasta, onChange, disabled = false,
       >
         📅 {etiqueta}
       </button>
+      {minimo && <span className="filtro-fechas-minimo">Detalle desde el {minimo.split('-').reverse().join('/')}</span>}
       {abierto && !disabled && (
         <div className="filtro-fechas-pop">
           <DayPicker

@@ -67,6 +67,24 @@ export default function Layout() {
     })
     return () => { vivo = false }
   }, [paisId])
+  // Meses del resumen mensual del país (Resumen y Comparativo): para el recuadro «Datos disponibles».
+  const [resumen, setResumen] = useState<{ pais: number; desde: string; hasta: string } | null>(null)
+  useEffect(() => {
+    if (paisId == null) return
+    let vivo = true
+    Promise.all([
+      sb.from('resumen_mensual').select('mes').eq('id_pais', paisId).order('mes', { ascending: true }).limit(1),
+      sb.from('resumen_mensual').select('mes').eq('id_pais', paisId).order('mes', { ascending: false }).limit(1),
+    ]).then(([a, b]) => {
+      const d = (a.data as { mes: string }[] | null)?.[0]?.mes
+      const h = (b.data as { mes: string }[] | null)?.[0]?.mes
+      if (vivo && d && h) setResumen({ pais: paisId, desde: d, hasta: h })
+    })
+    return () => { vivo = false }
+  }, [paisId])
+  const mesCorto = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, 1)
+    .toLocaleDateString('es', { month: 'short', year: 'numeric' })
+
   // Hasta saber desde cuándo hay detalle no se muestra la página: así nunca pide fechas sin detalle.
   const detalleListo = detalle?.pais === paisId
   const detalleDesde = detalleListo ? detalle!.desde : null
@@ -90,6 +108,16 @@ export default function Layout() {
               ))}
             </select>
           </label>
+        )}
+
+        {detalleListo && (
+          <div className="menu-disponible" title="Qué meses se pueden consultar sin errores en este país">
+            <strong>Datos disponibles</strong>
+            <span>Todas las páginas: {detalleDesde ? `desde ${mesCorto(detalleDesde)}` : '—'} hasta hoy</span>
+            {resumen?.pais === paisId && (
+              <span>Resumen y Comparativo: {mesCorto(resumen.desde)} – {mesCorto(resumen.hasta)}</span>
+            )}
+          </div>
         )}
 
         <label className="menu-pais">
