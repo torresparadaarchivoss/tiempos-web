@@ -104,3 +104,30 @@ class ControlesTest(unittest.TestCase):
         t = self._tablas()
         t["stg_ciclo_estado"] = pd.DataFrame({"solicitud": [1, None], "id_movimiento": [10, 11]})
         self.assertTrue(at.controlar(t, date(2026, 12, 26)))
+
+
+class HistoricoTest(unittest.TestCase):
+    """Plantillas del histórico: la misma llamada con el periodo del mes (at.con_fechas, meses_entre, fin_de_mes)."""
+
+    def test_cambia_solo_las_fechas(self):
+        ll = ("public.equipo__calc(p_pais => '2'::smallint, p_desde => '2026-12-01'::date, p_hasta => '2026-12-26'::date, "
+              "p_tipos => NULL::text[])")
+        out = at.con_fechas(ll, date(2026, 3, 1), date(2026, 3, 31))
+        self.assertIn("p_desde => '2026-03-01'", out)
+        self.assertIn("p_hasta => '2026-03-31'", out)
+        self.assertIn("p_pais => '2'::smallint", out)
+        self.assertIn("p_tipos => NULL::text[]", out)
+
+    def test_meses_antes_de_la_ventana(self):
+        self.assertEqual(at.meses_entre(date(2026, 1, 1), date(2026, 4, 1)),
+                         [date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)])
+        self.assertEqual(at.meses_entre(date(2026, 1, 1), date(2026, 1, 1)), [])
+
+    def test_fin_de_mes(self):
+        self.assertEqual(at.fin_de_mes(date(2026, 2, 1)), date(2026, 2, 28))
+        self.assertEqual(at.fin_de_mes(date(2026, 12, 1)), date(2026, 12, 31))
+
+    def test_controles_del_historico_no_miden_frescura(self):
+        s = pd.DataFrame({"solicitud": [1], "fecha_ultimo_mov": [pd.Timestamp("2026-02-10")]})
+        c = pd.DataFrame({"solicitud": [1], "id_movimiento": [1]})
+        self.assertEqual(at.controlar({"stg_solicitud": s, "stg_ciclo_estado": c}, date(2026, 12, 26), frescura=False), [])

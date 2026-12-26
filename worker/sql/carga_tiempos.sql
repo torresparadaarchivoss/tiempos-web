@@ -15,11 +15,11 @@
      bitácora se degradó a >10 min en las pruebas.
    - La base tiene READ_COMMITTED_SNAPSHOT: las lecturas no bloquean la carga del ETL (no usar NOLOCK).
 
-   Ejecutar en SSMS: reemplazar los tres ? del DECLARE, p. ej. 4, '20260101', 'FORMALIZADO'. */
+   Ejecutar en SSMS: reemplazar los cuatro ? del DECLARE, p. ej. 4, '20260101', 'FORMALIZADO', '99991231' (hasta: exclusivo; la carga diaria usa 9999-12-31). */
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 SET DEADLOCK_PRIORITY LOW;   -- si alguna vez choca con el ETL, que pierda el dashboard
-DECLARE @IdPais INT = ?, @FechaDesde DATE = ?, @EstadoCorte VARCHAR(100) = ?, @Ahora DATETIME2(0) = SYSDATETIME();
+DECLARE @IdPais INT = ?, @FechaDesde DATE = ?, @EstadoCorte VARCHAR(100) = ?, @FechaHasta DATE = ?, @Ahora DATETIME2(0) = SYSDATETIME();
 
 DROP TABLE IF EXISTS #cal, #c, #cor;
 
@@ -77,7 +77,7 @@ hist AS (
       ON MS.id_m_solicitud = HMS.id_m_solicitud AND MS.id_pais = HMS.id_pais
     LEFT JOIN dwh.dim_estado_solicitud E ON E.id_estado = MS.his_msol_estado AND E.id_pais = MS.id_pais
     LEFT JOIN dwh.dim_t_usuario U ON U.id_usuario = MS.his_msol_usuario_modifica AND U.id_pais = MS.id_pais
-    WHERE HMS.id_pais = @IdPais AND HMS.msol_fecha_crea >= @FechaDesde AND MS.his_msol_estado IS NOT NULL
+    WHERE HMS.id_pais = @IdPais AND HMS.msol_fecha_crea >= @FechaDesde AND HMS.msol_fecha_crea < @FechaHasta AND MS.his_msol_estado IS NOT NULL
 ),
 p AS (
     SELECT h.*, LAG(h.ESTADO) OVER (PARTITION BY h.SOLICITUD ORDER BY h.FECHA_HORA, h.ID_MOVIMIENTO) AS PREV
@@ -177,7 +177,7 @@ s AS (   -- una fila por solicitud
 mae AS (
     SELECT id_m_solicitud AS SOLICITUD, msol_fecha_crea AS FECHA_CREACION_DWH
     FROM dwh.hech_maestro_solicitud
-    WHERE id_pais = @IdPais AND msol_fecha_crea >= @FechaDesde
+    WHERE id_pais = @IdPais AND msol_fecha_crea >= @FechaDesde AND msol_fecha_crea < @FechaHasta
 ),
 bit AS (   -- bitácora sin duplicados: prefiere la fila con promotor informado
     SELECT q.Num_Solicitud, q.Cliente, q.Tipo_Credito, q.Promotor, q.Suc_Origen, q.Categorizacion, q.Motivo_Rechazo, q.REGISTROS_BITACORA,

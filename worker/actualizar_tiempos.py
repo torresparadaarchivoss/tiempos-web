@@ -12,6 +12,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import re
 import io
 import logging
 import tomllib
@@ -55,8 +56,9 @@ def inicio_ventana(hoy: date, meses: int = MESES) -> date:
     return date(anio, mes, 1)
 
 
-def leer_dwh(cfg: dict, id_dwh: int, desde: date) -> tuple[pd.DataFrame, ...]:
-    """Ejecuta la consulta del lote y devuelve sus cuatro conjuntos: ciclo, solicitudes, estados y usuarios."""
+def leer_dwh(cfg: dict, id_dwh: int, desde: date, hasta: date = date(9999, 12, 31)) -> tuple[pd.DataFrame, ...]:
+    """Ejecuta la consulta del lote y devuelve sus cuatro conjuntos: ciclo, solicitudes, estados y usuarios.
+    hasta es exclusivo (solicitudes creadas antes de esa fecha); la carga diaria lo deja abierto."""
     usuario, clave = credencial(cfg["credencial"])
     cadena = (f"DRIVER={{{cfg['driver']}}};SERVER={cfg['server']};DATABASE={cfg['database']};"
               f"Encrypt=yes;TrustServerCertificate=yes;UID={usuario};PWD={clave};")
@@ -64,7 +66,7 @@ def leer_dwh(cfg: dict, id_dwh: int, desde: date) -> tuple[pd.DataFrame, ...]:
     sql = (RAIZ / "sql" / "carga_tiempos.sql").read_text(encoding="utf-8-sig")
     with pyodbc.connect(cadena, timeout=30) as cn:
         cur = cn.cursor()
-        cur.execute(sql, (id_dwh, desde, ESTADO_CORTE))
+        cur.execute(sql, (id_dwh, desde, ESTADO_CORTE, hasta))
         conjuntos = []
         while True:
             if cur.description:
@@ -106,7 +108,7 @@ CAIDA_MAX = 0.20              # solicitudes de la ventana: no pueden caer más d
 MINIMO_PARA_CAIDA = 50        # con menos solicitudes cargadas (inicio de mes) no se mide la caída
 
 
-def controlar(tablas: dict[str, pd.DataFrame], hoy: date, cargadas: int | None = None) -> list[str]:
+def controlar(tablas: dict[str, pd.DataFrame], hoy: date, cargadas: int | None = None, frescura: bool = True) -> list[str]:
     """Fallas de calidad de la carga de un país (lista vacía = OK). cargadas: solicitudes de la ventana que ya están en
     Supabase (None en la simulación, que no se conecta)."""
     fallas = []
@@ -120,7 +122,7 @@ def controlar(tablas: dict[str, pd.DataFrame], hoy: date, cargadas: int | None =
     if claves and c[claves].isna().any(axis=None):
         fallas.append("movimientos con solicitud o id_movimiento vacíos")
     ultimo = pd.to_datetime(s.get("fecha_ultimo_mov"), errors="coerce").max()
-    if pd.notna(ultimo) and (pd.Timestamp(hoy) - ultimo.normalize()).days > DIAS_SIN_MOVIMIENTO_MAX:
+    if frescura and pd.notna(ultimo) and (pd.Timestamp(hoy) - ultimo.normalize()).days > DIAS_SIN_MOVIMIENTO_MAX:
         fallas.append(f"el último movimiento es del {ultimo:%Y-%m-%d} (más de {DIAS_SIN_MOVIMIENTO_MAX} días)")
     if cargadas is not None and cargadas >= MINIMO_PARA_CAIDA and len(s) < cargadas * (1 - CAIDA_MAX):
         fallas.append(f"caída de solicitudes: {cargadas:,} cargadas y el DWH trae {len(s):,} ({1 - len(s) / cargadas:.0%})")
@@ -144,6 +146,81 @@ def renovar_cache(conn, id_sb: int) -> None:
     except Exception as exc:  # noqa: BLE001
         conn.rollback()
         log.warning("País %s: no se renovaron los resultados precalculados: %s", id_sb, exc)
+
+
+# ----------------------------------------------------------------------------- histórico como resultados
+ANIO_HISTORICO_DESDE = date(2026, 1, 1)   # primer mes que se guarda como resultados calculados
+MESES_POR_CORRIDA = 2                     # en la carga diaria: meses pasados que se completan por país
+
+
+def con_fechas(llamada: str, desde: date, hasta: date) -> str:
+    """La misma llamada (plantilla tomada del uso real de la web) con otro periodo: p_desde y p_hasta del mes."""
+    out = re.sub(r"p_desde => '\d{4}-\d{2}-\d{2}'", f"p_desde => '{desde:%Y-%m-%d}'", llamada)
+    return re.sub(r"p_hasta => '\d{4}-\d{2}-\d{2}'", f"p_hasta => '{hasta:%Y-%m-%d}'", out)
+
+
+def meses_entre(desde: date, antes_de: date) -> list[date]:
+    """Primer día de cada mes desde «desde» hasta antes del mes de «antes_de»."""
+    out, m = [], date(desde.year, desde.month, 1)
+    while m < date(antes_de.year, antes_de.month, 1):
+        out.append(m)
+        m = date(m.year + (m.month == 12), m.month % 12 + 1, 1)
+    return out
+
+
+def fin_de_mes(m: date) -> date:
+    sig = date(m.year + (m.month == 12), m.month % 12 + 1, 1)
+    return date.fromordinal(sig.toordinal() - 1)
+
+
+def completar_historico(conn, cfg_dwh: dict, id_dwh: int, id_sb: int, max_meses: int | None = MESES_POR_CORRIDA) -> str:
+    """Meses anteriores al detalle: si falta su resumen mensual o el resultado de alguna plantilla (llamadas que la web
+    usa en el mes en curso), trae ese mes del DWH, lo carga, calcula y guarda los resultados (congelados, migración
+    0045) y borra el detalle de ese mes. Devuelve un resumen."""
+    with conn.cursor() as cur:
+        cur.execute("select public.ventana_inicio(%s::smallint)", (id_sb,))
+        v_ini = cur.fetchone()[0]
+        cur.execute("""select distinct llamada from public.cache_resultado
+                       where id_pais = %s and fn <> 'equipo_dac_mes' and public.cache_desde(llamada) >= %s""", (id_sb, v_ini))
+        plantillas = [r[0] for r in cur.fetchall()]
+        cur.execute("select distinct mes from public.resumen_mensual where id_pais = %s", (id_sb,))
+        con_resumen = {r[0] for r in cur.fetchall()}
+        cur.execute("select llamada from public.cache_resultado where id_pais = %s and public.cache_desde(llamada) < %s",
+                    (id_sb, v_ini))
+        guardadas = {r[0] for r in cur.fetchall()}
+    pendientes = []
+    for m in meses_entre(ANIO_HISTORICO_DESDE, v_ini):
+        faltan = sorted({con_fechas(p, m, fin_de_mes(m)) for p in plantillas} - guardadas)
+        if faltan or m not in con_resumen:
+            pendientes.append((m, faltan))
+    hechos = []
+    for m, faltan in pendientes[:max_meses] if max_meses else pendientes:
+        sig = date.fromordinal(fin_de_mes(m).toordinal() + 1)
+        tablas = transformar(*leer_dwh(cfg_dwh, id_dwh, m, sig), id_sb)
+        fallas = controlar(tablas, sig, frescura=False)
+        if fallas:
+            raise RuntimeError(f"histórico {m:%Y-%m}: " + "; ".join(fallas))
+        cargar_pais(conn, tablas, m, id_sb)   # aplicar_ventana(m) no borra nada del detalle actual; refrescar_resumen guarda el mes
+        ok = 0
+        with conn.cursor() as cur:
+            for llamada in faltan:
+                try:
+                    cur.execute("select public.cache_guardar_historico(%s, %s::smallint)", (llamada, id_sb))
+                    ok += 1
+                except Exception as exc:  # noqa: BLE001
+                    conn.rollback()
+                    log.warning("Histórico %s %s: no se guardó %s…: %s", id_sb, f"{m:%Y-%m}", llamada[:60], exc)
+            cur.execute("""delete from public.ciclo_estado c using public.solicitud s
+                           where c.id_pais = %s and s.id_pais = c.id_pais and s.solicitud = c.solicitud
+                             and s.fecha_creacion >= %s and s.fecha_creacion < %s""", (id_sb, m, sig))
+            cur.execute("delete from public.solicitud where id_pais = %s and fecha_creacion >= %s and fecha_creacion < %s",
+                        (id_sb, m, sig))
+            borradas = cur.rowcount
+        conn.commit()
+        hechos.append(f"{m:%Y-%m} ({ok}/{len(faltan)} resultados, {borradas:,} solicitudes de detalle descartadas)")
+    resto = len(pendientes) - len(hechos)
+    return (f"Histórico país {id_sb}: " + ("; ".join(hechos) if hechos else "al día")
+            + (f" · faltan {resto} meses" if resto > 0 else "") + f" · {len(plantillas)} plantillas")
 
 
 def cargar_pais(conn, tablas: dict[str, pd.DataFrame], desde: date, id_sb: int) -> tuple[dict, str]:
@@ -180,6 +257,8 @@ def cargar_pais(conn, tablas: dict[str, pd.DataFrame], desde: date, id_sb: int) 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--simular", action="store_true", help="no escribe en Supabase")
+    ap.add_argument("--historico", action="store_true",
+                    help="completa todos los meses pasados como resultados calculados (la carga diaria hace hasta 2 por país)")
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -204,6 +283,11 @@ def main() -> None:
                          user=usuario, password=clave, sslmode="require") as conn:
         for id_dwh, id_sb, meses in PAISES:
             desde = inicio_ventana(hoy, meses)
+            try:  # antes de la carga normal: un mes viejo reemplaza los catálogos, la carga normal los deja al día
+                log.info("%s", completar_historico(conn, cfg["dwh"], id_dwh, id_sb, None if args.historico else MESES_POR_CORRIDA))
+            except Exception as exc:  # noqa: BLE001 (el histórico no frena la carga del día)
+                conn.rollback()
+                log.warning("País %s: histórico no completado: %s", id_sb, exc)
             try:
                 ciclo, sol, est, usu = leer_dwh(cfg["dwh"], id_dwh, desde)
                 tablas = transformar(ciclo, sol, est, usu, id_sb)
