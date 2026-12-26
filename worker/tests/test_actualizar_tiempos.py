@@ -65,9 +65,9 @@ class ConfiguracionTest(unittest.TestCase):
     def test_paises_cubren_los_cuatro_de_supabase(self):
         self.assertEqual(sorted(p[1] for p in at.PAISES), [1, 2, 3, 4])
 
-    def test_costa_rica_solo_un_mes(self):
-        meses = {p[1]: p[2] for p in at.PAISES}
-        self.assertEqual(meses[1], 1)
+    def test_todos_con_la_misma_ventana_de_dos_meses(self):
+        # Desde el 2026-12-26: detalle del mes en curso y el anterior; lo más viejo es histórico congelado.
+        self.assertEqual({p[2] for p in at.PAISES}, {2})
 
 
 if __name__ == "__main__":
