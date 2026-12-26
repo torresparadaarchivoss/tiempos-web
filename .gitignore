@@ -14,3 +14,9 @@ Envir/
 *.pem
 *.key
 *.p12
+
+# Entornos y cachés locales
+.venv/
+__pycache__/
+worker/estado_*.txt
+worker/estado_aviso.txt

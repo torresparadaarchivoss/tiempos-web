@@ -19,9 +19,8 @@ from datetime import date
 from pathlib import Path
 
 import pandas as pd
-import psycopg
-import pyodbc
-import win32cred
+
+# psycopg, pyodbc y win32cred se importan donde se usan: así las pruebas de las funciones puras corren en CI (Linux).
 
 RAIZ = Path(__file__).resolve().parent
 ESTADO_CORTE = "FORMALIZADO"
@@ -37,6 +36,7 @@ log = logging.getLogger("tiempos")
 
 def credencial(nombre: str) -> tuple[str, str]:
     """Usuario y contraseña de una credencial genérica del Administrador de credenciales de Windows."""
+    import win32cred
     c = win32cred.CredRead(TargetName=nombre, Type=win32cred.CRED_TYPE_GENERIC)
     blob = c["CredentialBlob"]
     try:
@@ -60,6 +60,7 @@ def leer_dwh(cfg: dict, id_dwh: int, desde: date) -> tuple[pd.DataFrame, ...]:
     usuario, clave = credencial(cfg["credencial"])
     cadena = (f"DRIVER={{{cfg['driver']}}};SERVER={cfg['server']};DATABASE={cfg['database']};"
               f"Encrypt=yes;TrustServerCertificate=yes;UID={usuario};PWD={clave};")
+    import pyodbc
     sql = (RAIZ / "sql" / "carga_tiempos.sql").read_text(encoding="utf-8-sig")
     with pyodbc.connect(cadena, timeout=30) as cn:
         cur = cn.cursor()
@@ -99,7 +100,40 @@ def transformar(ciclo: pd.DataFrame, sol: pd.DataFrame, est: pd.DataFrame, usu: 
     return {"stg_ciclo_estado": c, "stg_solicitud": s, "stg_estado_catalogo": e, "stg_usuario_real": u}
 
 
-def cargar_pais(conn: psycopg.Connection, tablas: dict[str, pd.DataFrame], desde: date, id_sb: int) -> tuple[dict, str]:
+# ----------------------------------------------------------------------------- controles de calidad
+DIAS_SIN_MOVIMIENTO_MAX = 4   # el último movimiento del país no puede ser más viejo (fines de semana y asuetos caben)
+CAIDA_MAX = 0.20              # solicitudes de la ventana: no pueden caer más del 20 % contra lo ya cargado
+MINIMO_PARA_CAIDA = 50        # con menos solicitudes cargadas (inicio de mes) no se mide la caída
+
+
+def controlar(tablas: dict[str, pd.DataFrame], hoy: date, cargadas: int | None = None) -> list[str]:
+    """Fallas de calidad de la carga de un país (lista vacía = OK). cargadas: solicitudes de la ventana que ya están en
+    Supabase (None en la simulación, que no se conecta)."""
+    fallas = []
+    s, c = tablas["stg_solicitud"], tablas["stg_ciclo_estado"]
+    if s.empty:
+        fallas.append("el DWH no devolvió solicitudes para la ventana")
+        return fallas
+    if s["solicitud"].isna().any():
+        fallas.append(f"{int(s['solicitud'].isna().sum())} solicitudes sin número")
+    claves = [x for x in ("solicitud", "id_movimiento") if x in c]
+    if claves and c[claves].isna().any(axis=None):
+        fallas.append("movimientos con solicitud o id_movimiento vacíos")
+    ultimo = pd.to_datetime(s.get("fecha_ultimo_mov"), errors="coerce").max()
+    if pd.notna(ultimo) and (pd.Timestamp(hoy) - ultimo.normalize()).days > DIAS_SIN_MOVIMIENTO_MAX:
+        fallas.append(f"el último movimiento es del {ultimo:%Y-%m-%d} (más de {DIAS_SIN_MOVIMIENTO_MAX} días)")
+    if cargadas is not None and cargadas >= MINIMO_PARA_CAIDA and len(s) < cargadas * (1 - CAIDA_MAX):
+        fallas.append(f"caída de solicitudes: {cargadas:,} cargadas y el DWH trae {len(s):,} ({1 - len(s) / cargadas:.0%})")
+    return fallas
+
+
+def cargadas_en_supabase(conn, id_sb: int, desde: date) -> int:
+    with conn.cursor() as cur:
+        cur.execute("select count(*) from public.solicitud where id_pais = %s and fecha_creacion >= %s", (id_sb, desde))
+        return int(cur.fetchone()[0])
+
+
+def cargar_pais(conn, tablas: dict[str, pd.DataFrame], desde: date, id_sb: int) -> tuple[dict, str]:
     """Llena las tablas de paso de un país con COPY y aplica la ventana de ese país."""
     conteos = {}
     with conn.cursor() as cur:
@@ -144,19 +178,33 @@ def main() -> None:
             desde = inicio_ventana(hoy, meses)
             ciclo, sol, est, usu = leer_dwh(cfg["dwh"], id_dwh, desde)
             tablas = transformar(ciclo, sol, est, usu, id_sb)
-            log.info("(simulación) país %s desde %s: %s", id_sb, desde,
-                     ", ".join(f"{t}={len(df)}" for t, df in tablas.items()))
+            fallas = controlar(tablas, hoy)
+            log.info("(simulación) país %s desde %s: %s%s", id_sb, desde,
+                     ", ".join(f"{t}={len(df)}" for t, df in tablas.items()),
+                     f" | CONTROLES: {'; '.join(fallas)}" if fallas else " | controles OK")
         return
 
+    import psycopg
     usuario, clave = credencial(cfg["supabase"]["credencial"])
+    fallidos = []
     with psycopg.connect(host=cfg["supabase"]["host"], port=cfg["supabase"]["port"], dbname=cfg["supabase"]["database"],
                          user=usuario, password=clave, sslmode="require") as conn:
         for id_dwh, id_sb, meses in PAISES:
             desde = inicio_ventana(hoy, meses)
-            ciclo, sol, est, usu = leer_dwh(cfg["dwh"], id_dwh, desde)
-            tablas = transformar(ciclo, sol, est, usu, id_sb)
-            conteos, resultado = cargar_pais(conn, tablas, desde, id_sb)
-            log.info("País %s desde %s: %s | %s", id_sb, desde, conteos, resultado)
+            try:
+                ciclo, sol, est, usu = leer_dwh(cfg["dwh"], id_dwh, desde)
+                tablas = transformar(ciclo, sol, est, usu, id_sb)
+                fallas = controlar(tablas, hoy, cargadas_en_supabase(conn, id_sb, desde))
+                if fallas:  # no se carga este país: Supabase queda con la última carga buena
+                    raise RuntimeError("controles de calidad: " + "; ".join(fallas))
+                conteos, resultado = cargar_pais(conn, tablas, desde, id_sb)
+                log.info("País %s desde %s: %s | %s", id_sb, desde, conteos, resultado)
+            except Exception as exc:  # noqa: BLE001 (un país con problema no frena a los demás)
+                conn.rollback()
+                fallidos.append(id_sb)
+                log.error("País %s NO se cargó: %s", id_sb, exc)
+    if fallidos:
+        raise SystemExit(f"Carga con fallas en los países {fallidos}; el resto quedó cargado.")
 
 
 if __name__ == "__main__":

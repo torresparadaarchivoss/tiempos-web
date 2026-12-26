@@ -72,3 +72,35 @@ class ConfiguracionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ControlesTest(unittest.TestCase):
+    """Controles de calidad antes de cargar un país (at.controlar)."""
+
+    def _tablas(self, n=100, ultimo="2026-12-24", vacia=False):
+        s = pd.DataFrame({"solicitud": [] if vacia else list(range(n)),
+                          "fecha_ultimo_mov": [] if vacia else [pd.Timestamp(ultimo)] * n})
+        c = pd.DataFrame({"solicitud": [1, 2], "id_movimiento": [10, 11]})
+        return {"stg_solicitud": s, "stg_ciclo_estado": c}
+
+    def test_carga_normal_sin_fallas(self):
+        self.assertEqual(at.controlar(self._tablas(), date(2026, 12, 26), cargadas=105), [])
+
+    def test_sin_solicitudes_falla(self):
+        self.assertTrue(at.controlar(self._tablas(vacia=True), date(2026, 12, 26)))
+
+    def test_datos_viejos_falla(self):
+        f = at.controlar(self._tablas(ultimo="2026-12-10"), date(2026, 12, 26))
+        self.assertTrue(any("último movimiento" in x for x in f))
+
+    def test_caida_de_solicitudes_falla(self):
+        f = at.controlar(self._tablas(n=60), date(2026, 12, 26), cargadas=100)
+        self.assertTrue(any("caída" in x for x in f))
+
+    def test_inicio_de_mes_no_mide_caida(self):
+        self.assertEqual(at.controlar(self._tablas(n=5), date(2026, 12, 26), cargadas=20), [])
+
+    def test_movimiento_sin_clave_falla(self):
+        t = self._tablas()
+        t["stg_ciclo_estado"] = pd.DataFrame({"solicitud": [1, None], "id_movimiento": [10, 11]})
+        self.assertTrue(at.controlar(t, date(2026, 12, 26)))
