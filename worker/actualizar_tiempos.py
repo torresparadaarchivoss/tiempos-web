@@ -135,6 +135,24 @@ def cargadas_en_supabase(conn, id_sb: int, desde: date) -> int:
         return int(cur.fetchone()[0])
 
 
+def revisar_reglas(conn, rehacer: bool = False) -> None:
+    """Migración 0046: si cambió la regla de una función (su código), borra sus resultados guardados para que se
+    rehagan; avisa si una función pública ya no usa los resultados guardados. Con rehacer, borra todo el histórico
+    congelado (cambio en la consulta del DWH o en transformar). Si falla (o la 0046 no está), solo advierte."""
+    try:
+        with conn.cursor() as cur:
+            if rehacer:
+                cur.execute("select public.historico_borrar()")
+                log.info("%s", cur.fetchone()[0])
+            cur.execute("select public.cache_revisar()")
+            r = cur.fetchone()[0]
+        conn.commit()
+        (log.warning if "cambió" in r or "ya no usa" in r else log.info)("Reglas: %s", r)
+    except Exception as exc:  # noqa: BLE001
+        conn.rollback()
+        log.warning("No se revisaron los cambios de reglas: %s", exc)
+
+
 def renovar_cache(conn, id_sb: int) -> None:
     """Resultados precalculados (migración 0044): borra los del país y recalcula las llamadas usadas en los últimos 7
     días, para que la web las sirva al instante. Si falla (o la 0044 no está), solo queda una advertencia."""
@@ -171,6 +189,15 @@ def meses_entre(desde: date, antes_de: date) -> list[date]:
 def fin_de_mes(m: date) -> date:
     sig = date(m.year + (m.month == 12), m.month % 12 + 1, 1)
     return date.fromordinal(sig.toordinal() - 1)
+
+
+def limpiar_tablas(conn) -> None:
+    """VACUUM de las tablas de detalle (fuera de transacción): marca como reutilizable el espacio de lo borrado."""
+    conn.autocommit = True
+    try:
+        conn.execute("vacuum (analyze) public.ciclo_estado, public.solicitud")
+    finally:
+        conn.autocommit = False
 
 
 def completar_historico(conn, cfg_dwh: dict, id_dwh: int, id_sb: int, max_meses: int | None = MESES_POR_CORRIDA) -> str:
@@ -217,6 +244,7 @@ def completar_historico(conn, cfg_dwh: dict, id_dwh: int, id_sb: int, max_meses:
                         (id_sb, m, sig))
             borradas = cur.rowcount
         conn.commit()
+        limpiar_tablas(conn)  # el espacio del mes descartado se reutiliza en el siguiente: la base no crece mes a mes
         hechos.append(f"{m:%Y-%m} ({ok}/{len(faltan)} resultados, {borradas:,} solicitudes de detalle descartadas)")
     resto = len(pendientes) - len(hechos)
     return (f"Histórico país {id_sb}: " + ("; ".join(hechos) if hechos else "al día")
@@ -259,6 +287,8 @@ def main() -> None:
     ap.add_argument("--simular", action="store_true", help="no escribe en Supabase")
     ap.add_argument("--historico", action="store_true",
                     help="completa todos los meses pasados como resultados calculados (la carga diaria hace hasta 2 por país)")
+    ap.add_argument("--rehacer-historico", action="store_true",
+                    help="borra el histórico congelado y lo vuelve a calcular (después de cambiar la consulta del DWH o transformar)")
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -279,12 +309,14 @@ def main() -> None:
     import psycopg
     usuario, clave = credencial(cfg["supabase"]["credencial"])
     fallidos = []
+    todo_historico = args.historico or args.rehacer_historico
     with psycopg.connect(host=cfg["supabase"]["host"], port=cfg["supabase"]["port"], dbname=cfg["supabase"]["database"],
                          user=usuario, password=clave, sslmode="require") as conn:
+        revisar_reglas(conn, args.rehacer_historico)
         for id_dwh, id_sb, meses in PAISES:
             desde = inicio_ventana(hoy, meses)
             try:  # antes de la carga normal: un mes viejo reemplaza los catálogos, la carga normal los deja al día
-                log.info("%s", completar_historico(conn, cfg["dwh"], id_dwh, id_sb, None if args.historico else MESES_POR_CORRIDA))
+                log.info("%s", completar_historico(conn, cfg["dwh"], id_dwh, id_sb, None if todo_historico else MESES_POR_CORRIDA))
             except Exception as exc:  # noqa: BLE001 (el histórico no frena la carga del día)
                 conn.rollback()
                 log.warning("País %s: histórico no completado: %s", id_sb, exc)

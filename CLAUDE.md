@@ -22,6 +22,9 @@ Dashboard de tiempos de formalización (Instacredit). Migración de Power BI a w
 - Aplicar en orden numérico, sin saltar números. Las seeds van después de las migraciones que necesitan.
 - Opciones: psycopg contra la base, o pegar el SQL en el SQL editor de Supabase.
 - Claude no aplica migraciones ni seeds contra la base. Solo las escribe o revisa, y el usuario las ejecuta.
+- **Cambiar una regla de una función pesada** (equipo, equipo_dac, equipo_dac_tiempos, equipo_dac_mes, cuellos, lead_time_periodo, insights, insights_distribucion, pendientes_generados, abiertas, abiertas_graficos, rechazos_serie): la migración reemplaza `public.<función>__calc` con la misma firma. La función pública es la envolvente de los resultados guardados (0044) y no se toca. El worker detecta el cambio al empezar (`cache_revisar`, 0046), borra los resultados guardados de esa función (también el histórico) y los rehace: hasta 2 meses por país por día, o todo con `python worker/actualizar_tiempos.py --historico`. Igual con `refrescar_resumen` (histórico del resumen).
+- **Cambiar la consulta del DWH o `transformar`** (afecta el detalle de todos los meses): correr `python worker/actualizar_tiempos.py --rehacer-historico`, que borra el histórico congelado y lo rearma.
+- Si el log dice «la función pública ya no usa los resultados guardados», una migración reemplazó la envolvente: volver a aplicar la envolvente de la 0045 para esa función.
 
 ## Worker
 
