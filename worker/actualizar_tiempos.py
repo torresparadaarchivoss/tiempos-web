@@ -169,6 +169,7 @@ def renovar_cache(conn, id_sb: int) -> None:
 # ----------------------------------------------------------------------------- histórico como resultados
 ANIO_HISTORICO_DESDE = date(2026, 1, 1)   # primer mes que se guarda como resultados calculados
 MESES_POR_CORRIDA = 2                     # en la carga diaria: meses pasados que se completan por país
+TOPE_BASE_MB = 420                        # el histórico se pausa si la base pasa este tamaño (límite del plan: 500)
 
 
 def con_fechas(llamada: str, desde: date, hasta: date) -> str:
@@ -222,6 +223,11 @@ def completar_historico(conn, cfg_dwh: dict, id_dwh: int, id_sb: int, max_meses:
             pendientes.append((m, faltan))
     hechos = []
     for m, faltan in pendientes[:max_meses] if max_meses else pendientes:
+        with conn.cursor() as cur:  # freno: cada mes se carga y se descarta; si la base pasa el tope, sigue mañana
+            cur.execute("select pg_database_size(current_database())")
+            if cur.fetchone()[0] > TOPE_BASE_MB * 1024 * 1024:
+                hechos.append(f"pausa: la base pasó {TOPE_BASE_MB} MB")
+                break
         sig = date.fromordinal(fin_de_mes(m).toordinal() + 1)
         tablas = transformar(*leer_dwh(cfg_dwh, id_dwh, m, sig), id_sb)
         fallas = controlar(tablas, sig, frescura=False)
