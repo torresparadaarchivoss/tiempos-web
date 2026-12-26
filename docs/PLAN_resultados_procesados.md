@@ -17,7 +17,7 @@
 
 ## Fase 2: resultados procesados — 0044 escrita (2026-12-26)
 
-Hecho en la 0044: las 12 funciones pesadas devuelven resultados guardados (`cache_resultado`) con la misma firma; el worker renueva los del país después de cada carga (`cache_renovar`: las llamadas usadas en los últimos 7 días). Pendiente: achicar la ventana de detalle cuando el histórico de resultados esté probado en uso real.
+Hecho en la 0044: las 12 funciones pesadas devuelven resultados guardados (`cache_resultado`) con la misma firma; el worker renueva los del país después de cada carga (`cache_renovar`: las llamadas usadas en los últimos 7 días). Hecho el mismo día: histórico 2026 cargado (12 meses de resumen por país), ventana de detalle de 1 mes para los 4 países y tablas compactadas. **Base: 87 MB** (arrancó en 466).
 
 Plan original:
 Mismo principio que cartera: la nube guarda resultados, y el detalle solo lo que hace falta para operar.
