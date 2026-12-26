@@ -5,7 +5,7 @@ Dashboard de tiempos de formalización (Instacredit). Migración de Power BI a w
 ## Estructura
 
 - `app/`: frontend React 19 + Vite + TypeScript, con Supabase como backend (`@supabase/supabase-js`).
-- `supabase/migrations/`: migraciones SQL numeradas (`0001_...` a `0023_...`).
+- `supabase/migrations/`: migraciones SQL numeradas (`0001_...` a `0043_...`). 0041 a 0043 (espacio, timeout de la web, histórico de resumen): ver `docs/PLAN_resultados_procesados.md`.
 - `supabase/seed/`: datos de arranque y sintéticos (super admin, datos de prueba, corrección de id DWH).
 - `worker/`: carga desde el DWH a Supabase (`actualizar_tiempos.py`, SQL en `worker/sql/`).
 - `scripts/`: utilidades del repo.
