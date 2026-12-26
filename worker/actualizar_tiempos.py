@@ -133,6 +133,19 @@ def cargadas_en_supabase(conn, id_sb: int, desde: date) -> int:
         return int(cur.fetchone()[0])
 
 
+def renovar_cache(conn, id_sb: int) -> None:
+    """Resultados precalculados (migración 0044): borra los del país y recalcula las llamadas usadas en los últimos 7
+    días, para que la web las sirva al instante. Si falla (o la 0044 no está), solo queda una advertencia."""
+    try:
+        with conn.cursor() as cur:
+            cur.execute("select public.cache_renovar(%s::smallint)", (id_sb,))
+            log.info("%s", cur.fetchone()[0])
+        conn.commit()
+    except Exception as exc:  # noqa: BLE001
+        conn.rollback()
+        log.warning("País %s: no se renovaron los resultados precalculados: %s", id_sb, exc)
+
+
 def cargar_pais(conn, tablas: dict[str, pd.DataFrame], desde: date, id_sb: int) -> tuple[dict, str]:
     """Llena las tablas de paso de un país con COPY y aplica la ventana de ese país."""
     conteos = {}
@@ -199,6 +212,7 @@ def main() -> None:
                     raise RuntimeError("controles de calidad: " + "; ".join(fallas))
                 conteos, resultado = cargar_pais(conn, tablas, desde, id_sb)
                 log.info("País %s desde %s: %s | %s", id_sb, desde, conteos, resultado)
+                renovar_cache(conn, id_sb)
             except Exception as exc:  # noqa: BLE001 (un país con problema no frena a los demás)
                 conn.rollback()
                 fallidos.append(id_sb)
