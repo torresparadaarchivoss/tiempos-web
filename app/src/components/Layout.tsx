@@ -110,16 +110,6 @@ export default function Layout() {
           </label>
         )}
 
-        {detalleListo && (
-          <div className="menu-disponible" title="Qué meses se pueden consultar sin errores en este país">
-            <strong>Datos disponibles</strong>
-            <span>Todas las páginas: {detalleDesde ? `desde ${mesCorto(detalleDesde)}` : '—'} hasta hoy</span>
-            {resumen?.pais === paisId && (
-              <span>Resumen y Comparativo: {mesCorto(resumen.desde)} – {mesCorto(resumen.hasta)}</span>
-            )}
-          </div>
-        )}
-
         <label className="menu-pais">
           Resultado
           <select value={resultado} onChange={(e) => setResultado(e.target.value as 'EXITOSA' | 'TODOS')}>
@@ -139,6 +129,16 @@ export default function Layout() {
             ),
           )}
         </nav>
+
+        {detalleListo && (
+          <div className="menu-disponible" title="Qué meses se pueden consultar sin errores en este país">
+            <strong>Datos disponibles</strong>
+            <span>Todas las páginas: {detalleDesde ? `desde ${mesCorto(detalleDesde)}` : '—'} hasta hoy</span>
+            {resumen?.pais === paisId && (
+              <span>Resumen y Comparativo: {mesCorto(resumen.desde)} – {mesCorto(resumen.hasta)}</span>
+            )}
+          </div>
+        )}
 
         <div className="usuario">
           <span>{perfil?.nombre ?? 'Usuario'}</span>
