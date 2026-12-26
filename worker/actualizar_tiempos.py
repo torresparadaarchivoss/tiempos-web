@@ -25,10 +25,10 @@ import pandas as pd
 
 RAIZ = Path(__file__).resolve().parent
 ESTADO_CORTE = "FORMALIZADO"
-MESES = 3
-# (id en el DWH, id en Supabase, meses de ventana).
-# Costa Rica solo guarda el mes en curso por límite de espacio del plan gratuito (500 MB).
-PAISES = [(1, 1, 1), (2, 3, MESES), (3, 2, MESES), (4, 4, MESES)]
+MESES = 1
+# (id en el DWH, id en Supabase, meses de ventana de detalle). Desde el 2026-12-26 todos guardan solo el mes en curso:
+# los meses anteriores quedan como resultados calculados y congelados (histórico, migraciones 0043 a 0046).
+PAISES = [(1, 1, MESES), (2, 3, MESES), (3, 2, MESES), (4, 4, MESES)]
 TABLAS = ["stg_ciclo_estado", "stg_solicitud", "stg_estado_catalogo", "stg_usuario_real"]
 ENTEROS = ("integer", "bigint", "smallint")
 
@@ -201,7 +201,8 @@ def limpiar_tablas(conn) -> None:
         conn.autocommit = False
 
 
-def completar_historico(conn, cfg_dwh: dict, id_dwh: int, id_sb: int, max_meses: int | None = MESES_POR_CORRIDA) -> str:
+def completar_historico(conn, cfg_dwh: dict, id_dwh: int, id_sb: int, max_meses: int | None = MESES_POR_CORRIDA,
+                        ventana_desde: date | None = None) -> str:
     """Meses anteriores al detalle: si falta su resumen mensual o el resultado de alguna plantilla (llamadas que la web
     usa en el mes en curso), trae ese mes del DWH, lo carga, calcula y guarda los resultados (congelados, migración
     0045) y borra el detalle de ese mes. Devuelve un resumen."""
@@ -213,11 +214,12 @@ def completar_historico(conn, cfg_dwh: dict, id_dwh: int, id_sb: int, max_meses:
         plantillas = [r[0] for r in cur.fetchall()]
         cur.execute("select distinct mes from public.resumen_mensual where id_pais = %s", (id_sb,))
         con_resumen = {r[0] for r in cur.fetchall()}
-        cur.execute("select llamada from public.cache_resultado where id_pais = %s and public.cache_desde(llamada) < %s",
-                    (id_sb, v_ini))
+        cur.execute("select llamada from public.cache_resultado where id_pais = %s", (id_sb,))
         guardadas = {r[0] for r in cur.fetchall()}
+    # Hasta la ventana nueva: si la ventana se achicó, los meses que van a salir del detalle se congelan antes de borrarse.
+    tope = ventana_desde or v_ini
     pendientes = []
-    for m in meses_entre(ANIO_HISTORICO_DESDE, v_ini):
+    for m in meses_entre(ANIO_HISTORICO_DESDE, tope):
         faltan = sorted({con_fechas(p, m, fin_de_mes(m)) for p in plantillas} - guardadas)
         if faltan or m not in con_resumen:
             pendientes.append((m, faltan))
@@ -322,7 +324,8 @@ def main() -> None:
         for id_dwh, id_sb, meses in PAISES:
             desde = inicio_ventana(hoy, meses)
             try:  # antes de la carga normal: un mes viejo reemplaza los catálogos, la carga normal los deja al día
-                log.info("%s", completar_historico(conn, cfg["dwh"], id_dwh, id_sb, None if todo_historico else MESES_POR_CORRIDA))
+                log.info("%s", completar_historico(conn, cfg["dwh"], id_dwh, id_sb, None if todo_historico else MESES_POR_CORRIDA,
+                                                    ventana_desde=desde))
             except Exception as exc:  # noqa: BLE001 (el histórico no frena la carga del día)
                 conn.rollback()
                 log.warning("País %s: histórico no completado: %s", id_sb, exc)
