@@ -27,16 +27,17 @@ Dashboard de tiempos de formalización (Instacredit). Migración de Power BI a w
 
 - `python worker/actualizar_tiempos.py`: carga real a Supabase.
 - `python worker/actualizar_tiempos.py --simular`: trae del DWH y muestra conteos, sin escribir en Supabase. Usarlo para validar antes de una carga real.
-- Tarea programada: `worker/actualizar_tiempos.bat` a las 08:05. Escribe en `worker/actualizar_tiempos.log`.
+- Tarea programada «Tiempos DWH to Supabase»: `worker/actualizar_tiempos.bat` a las 09:00. Escribe en `worker/actualizar_tiempos.log`.
 - Credenciales del worker: en su archivo de configuración local, nunca en el repo.
 
 ## Reglas de negocio
 
-Fuente de verdad: `C:\Users\jctorresp\Videos\boveda_tiempos\05_Reglas_de_negocio.md`. Si una regla cambia, se actualiza ahí primero. Resumen de las más sensibles:
+Fuente de verdad: `C:\Users\jctorresp\Videos\Vault\boveda_tiempos\05_Reglas_de_negocio.md` (origen en el DWH: `09_Origen_DWH.md`; metodología: `10_Metodologia_calculo.md`). Si una regla cambia, se actualiza ahí primero. Resumen de las más sensibles:
 
-- Horas hábiles: L–V 8:00 a 17:00 (9 HH). Sábado y domingo no cuentan. Asuetos según la tabla `asueto`.
+- Horas hábiles: L–V 8:00 a 17:00 (9 HH) y sábado 8:00 a 12:00 (4 HH); domingo y asuetos no cuentan (consulta del DWH, `core/model.py` y Supabase). Asuetos por país: CTE `asuetos` de `worker/sql/carga_tiempos.sql` filtrada por `@IdPais` (ids DWH 1 CR · 2 NI · 3 PA · 4 SV), igual a la tabla `asueto`; los de 2027 se agregan en ambos. Horas pico y capacidad: L–V, 9 HH.
+- Reloj de formalización: hasta el primer ingreso a FORMALIZADO (`ESTADO_CORTE` en el worker).
 - SLA: 24 HH hábiles.
-- Prueba: se excluye lo que contenga "PRUEBA", salvo en la sección DAC.
+- Prueba: se excluye lo que contenga "PRUEBA" (resultado, estado o tipo) solo en la sección Equipo y DAC (migración 0020).
 - Promedios (no medianas) en Equipo y DAC.
 - Horas menores a 1 HH se muestran en minutos.
 

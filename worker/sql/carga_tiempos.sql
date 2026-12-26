@@ -25,11 +25,22 @@ DROP TABLE IF EXISTS #cal, #c, #cor;
 
 /* ---------- Calendario laboral: un día por fila ---------- */
 ;WITH
-asuetos (FECHA) AS (   -- único lugar donde se mantienen los asuetos (y core/config.py ASUETOS)
-    SELECT CAST(v AS DATE) FROM (VALUES
-        ('20260101'),('20260402'),('20260403'),('20260404'),('20260405'),('20260501'),
-        ('20260510'),('20260617'),('20260805'),('20260806'),('20260915'),('20261102'),('20261225')
-    ) a (v)
+asuetos (ID_PAIS, FECHA) AS (   -- asuetos POR PAÍS (ids del DWH: 1 CR, 2 NI, 3 PA, 4 SV); mismo listado que
+                                 -- public.asueto (migraciones 0014/0015) y powerbi/exportar_config.py ASUETOS
+    SELECT p, CAST(v AS DATE) FROM (VALUES
+        -- Costa Rica
+        (1,'20260101'),(1,'20260402'),(1,'20260403'),(1,'20260411'),(1,'20260501'),(1,'20260725'),
+        (1,'20260815'),(1,'20260915'),(1,'20261201'),(1,'20261225'),
+        -- Nicaragua
+        (2,'20260101'),(2,'20260402'),(2,'20260403'),(2,'20260501'),(2,'20260914'),(2,'20260915'),(2,'20261225'),
+        -- Panamá
+        (3,'20260101'),(3,'20260109'),(3,'20260217'),(3,'20260403'),(3,'20260501'),(3,'20261103'),
+        (3,'20261110'),(3,'20261128'),(3,'20261208'),(3,'20261225'),
+        -- El Salvador
+        (4,'20260101'),(4,'20260402'),(4,'20260403'),(4,'20260404'),(4,'20260405'),(4,'20260501'),
+        (4,'20260510'),(4,'20260617'),(4,'20260805'),(4,'20260806'),(4,'20260915'),(4,'20261102'),(4,'20261225')
+    ) a (p, v)
+    WHERE p = @IdPais
 )
 SELECT t.DIA, t.INI_LAB, t.SEG,   -- SEG = segundos laborables del día; ACUM = acumulados antes del día
        SUM(t.SEG) OVER (ORDER BY t.DIA ROWS UNBOUNDED PRECEDING) - t.SEG AS ACUM
