@@ -15,7 +15,11 @@
 | 0042 | `authenticated` a 90 s (anon sigue en 3 s) | Se acaban los «canceling statement due to statement timeout» |
 | 0043 | `refrescar_resumen` recalcula solo los meses del detalle y conserva los anteriores | Resumen y Comparativo con histórico que no se pierde |
 
-## Fase 2: resultados procesados (siguiente)
+## Fase 2: resultados procesados — 0044 escrita (2026-12-26)
+
+Hecho en la 0044: las 12 funciones pesadas devuelven resultados guardados (`cache_resultado`) con la misma firma; el worker renueva los del país después de cada carga (`cache_renovar`: las llamadas usadas en los últimos 7 días). Pendiente: achicar la ventana de detalle cuando el histórico de resultados esté probado en uso real.
+
+Plan original:
 Mismo principio que cartera: la nube guarda resultados, y el detalle solo lo que hace falta para operar.
 1. **Precalcular las funciones pesadas** (`equipo`, `equipo_dac`, `equipo_dac_mes`, `lead_time_periodo`, `insights`) al terminar cada carga, por país y por mes, en tablas de resultado (`resultado_equipo_mes`, …). La web lee la tabla (milisegundos) y solo calcula en vivo los filtros fuera de lo precalculado.
 2. **Histórico de esas tablas:** como `resumen_mensual` desde la 0043, los meses que salen de la ventana se conservan.
