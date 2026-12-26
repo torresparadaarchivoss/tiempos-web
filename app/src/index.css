@@ -97,6 +97,7 @@ input[type="date"], input[type="text"] { font: inherit; padding: .5rem .6rem; bo
 .filtro-fechas-boton { font: inherit; text-align: left; background: #fff; color: var(--navy); border: 1px solid var(--borde); border-radius: 8px; padding: .5rem .6rem; margin-top: .25rem; }
 .filtro-fechas-boton:hover { background: #eef1f6; }
 .filtro-fechas-boton:disabled { opacity: .5; }
+.filtro-fechas-mes { font: inherit; background: #fff; color: var(--navy); border: 1px solid var(--borde); border-radius: 8px; padding: .5rem .6rem; margin: .25rem .4rem 0 0; }
 .filtro-fechas-pop { position: absolute; top: 100%; left: 0; z-index: 40; margin-top: .35rem; background: #fff; border: 1px solid var(--borde); border-radius: 12px; box-shadow: 0 8px 24px rgba(6,37,91,.18); padding: .5rem; }
 .filtro-fechas-ayuda { margin: .2rem .3rem .1rem; font-size: .72rem; color: var(--gris); font-weight: 600; }
 

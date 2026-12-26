@@ -25,9 +25,10 @@ import pandas as pd
 
 RAIZ = Path(__file__).resolve().parent
 ESTADO_CORTE = "FORMALIZADO"
-MESES = 1
-# (id en el DWH, id en Supabase, meses de ventana de detalle). Desde el 2026-12-26 todos guardan solo el mes en curso:
-# los meses anteriores quedan como resultados calculados y congelados (histórico, migraciones 0043 a 0046).
+MESES = 2
+# (id en el DWH, id en Supabase, meses de ventana de detalle). Desde el 2026-12-26 todos guardan el mes en curso y el
+# anterior (la web abre en el mes en curso y compara con el periodo anterior en vivo); los meses más viejos quedan
+# como resultados calculados y congelados (histórico, migraciones 0043 a 0046).
 PAISES = [(1, 1, MESES), (2, 3, MESES), (3, 2, MESES), (4, 4, MESES)]
 TABLAS = ["stg_ciclo_estado", "stg_solicitud", "stg_estado_catalogo", "stg_usuario_real"]
 ENTEROS = ("integer", "bigint", "smallint")

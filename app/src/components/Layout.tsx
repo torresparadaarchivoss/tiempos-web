@@ -6,7 +6,8 @@ import { periodoPorDefecto } from '../lib/fechas'
 import type { Periodo } from '../lib/contexto'
 
 // Periodo compartido entre páginas; se guarda en la sesión del navegador para sobrevivir a una recarga
-const CLAVE_PERIODO = 'tiempos.periodo'
+// v2 (2026-12-26): el periodo por defecto pasó a ser el mes en curso; se ignora el de 3 meses guardado antes.
+const CLAVE_PERIODO = 'tiempos.periodo.v2'
 function periodoInicial(): Periodo {
   try {
     const p = JSON.parse(sessionStorage.getItem(CLAVE_PERIODO) ?? 'null')
